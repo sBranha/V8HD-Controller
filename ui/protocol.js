@@ -1,0 +1,273 @@
+/*
+ * Roland V-8HD MIDI protocol helpers.
+ * Works in the browser (window.V8Protocol) and in Node (require).
+ *
+ * Source: V-8HD Reference Manual, MIDI Implementation (v1.03):
+ *   - Control Change on MIDI channel 1 (fixed)
+ *   - SysEx: F0 41 10 00 00 00 68 <cmd> ... <sum> F7
+ *     cmd 12H = DT1 (set data), 11H = RQ1 (request data)
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.V8Protocol = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const HEADER = [0xf0, 0x41, 0x10, 0x00, 0x00, 0x00, 0x68];
+  const DT1 = 0x12;
+  const RQ1 = 0x11;
+
+  const ADDR = {
+    PGM: [0x00, 0x12, 0x00], // PGM select, 00H-07H = INPUT 1-8
+    PST: [0x00, 0x12, 0x01], // PST (preview) select
+    TRANS_TIME: [0x00, 0x0b, 0x00], // MIX/WIPE time 00H-28H = 0.0-4.0 s
+    TRANS_TYPE: [0x00, 0x0c, 0x00], // 0 = MIX, 1 = WIPE
+    DSK: [0x00, 0x0f, 0x00], // DSK PGM SW
+  };
+  // PinP 1 block = 00 0D xx, PinP 2 block = 00 0E xx
+  const PINP_BLOCK = [0x0d, 0x0e];
+  const PINP = { PGM_SW: 0x00, SOURCE: 0x02, POS_H: 0x04, POS_V: 0x06, SIZE: 0x08 };
+
+  const CC = { CUT: 52, AUTO: 53, FADE_LEFT: 34, FADE_RIGHT: 35 };
+
+  const SOURCES = [];
+  for (let i = 1; i <= 8; i++) SOURCES.push('HDMI ' + i);
+  for (let i = 1; i <= 8; i++) SOURCES.push('STILL ' + i);
+
+  function clamp(v, lo, hi) {
+    v = Number(v);
+    if (!Number.isFinite(v)) v = lo;
+    return Math.min(hi, Math.max(lo, Math.round(v)));
+  }
+
+  function checksum(bytes) {
+    const sum = bytes.reduce((a, b) => a + b, 0);
+    return (128 - (sum % 128)) & 0x7f;
+  }
+
+  function dt1(addr, data) {
+    const body = addr.concat(data);
+    return HEADER.concat([DT1], body, [checksum(body), 0xf7]);
+  }
+
+  function rq1(addr, size) {
+    const sz = [(size >> 14) & 0x7f, (size >> 7) & 0x7f, size & 0x7f];
+    const body = addr.concat(sz);
+    return HEADER.concat([RQ1], body, [checksum(body), 0xf7]);
+  }
+
+  // Signed 14-bit value split into two 7-bit bytes (as used by the V-8HD)
+  function to14(v) {
+    v = Math.round(v);
+    if (v < 0) v += 16384;
+    return [(v >> 7) & 0x7f, v & 0x7f];
+  }
+  function from14(hi, lo) {
+    let v = ((hi & 0x7f) << 7) | (lo & 0x7f);
+    if (v >= 8192) v -= 16384;
+    return v;
+  }
+
+  function cc(num, val) {
+    return [0xb0, num & 0x7f, val & 0x7f];
+  }
+  function pc(num) {
+    return [0xc0, num & 0x7f];
+  }
+
+  function pinpAddr(n, offset) {
+    return [0x00, PINP_BLOCK[n - 1], offset];
+  }
+
+  const COMMAND_TYPES = [
+    'pgm', 'pst', 'cut', 'auto', 'transTime', 'transType', 'pinpOn', 'pinpSource',
+    'pinpSize', 'pinpPosH', 'pinpPosV', 'dskOn', 'fade', 'memory', 'label',
+  ];
+
+  /**
+   * Turn an app command into MIDI messages.
+   * Returns [{ bytes, delay }] where delay is ms to wait before sending.
+   * Returns null for unknown/invalid commands, [] for commands that send nothing.
+   */
+  function buildCommand(cmd) {
+    if (!cmd || typeof cmd !== 'object' || COMMAND_TYPES.indexOf(cmd.type) < 0) return null;
+    const n = cmd.n === 2 ? 2 : 1;
+    switch (cmd.type) {
+      case 'pgm':
+        return [{ bytes: dt1(ADDR.PGM, [clamp(cmd.input, 1, 8) - 1]) }];
+      case 'pst':
+        return [{ bytes: dt1(ADDR.PST, [clamp(cmd.input, 1, 8) - 1]) }];
+      case 'cut':
+        return [{ bytes: cc(CC.CUT, 1) }, { bytes: cc(CC.CUT, 0), delay: 60 }];
+      case 'auto':
+        return [{ bytes: cc(CC.AUTO, 1) }, { bytes: cc(CC.AUTO, 0), delay: 60 }];
+      case 'transTime':
+        return [{ bytes: dt1(ADDR.TRANS_TIME, [clamp(cmd.value, 0, 40)]) }];
+      case 'transType':
+        return [{ bytes: dt1(ADDR.TRANS_TYPE, [clamp(cmd.value, 0, 1)]) }];
+      case 'pinpOn':
+        return [{ bytes: dt1(pinpAddr(n, PINP.PGM_SW), [cmd.on ? 1 : 0]) }];
+      case 'pinpSource':
+        return [{ bytes: dt1(pinpAddr(n, PINP.SOURCE), [clamp(cmd.source, 0, 15)]) }];
+      case 'pinpSize':
+        return [{ bytes: dt1(pinpAddr(n, PINP.SIZE), to14(clamp(cmd.value, 10, 100) * 10)) }];
+      case 'pinpPosH':
+        return [{ bytes: dt1(pinpAddr(n, PINP.POS_H), to14(clamp(cmd.value, -50, 50) * 10)) }];
+      case 'pinpPosV':
+        return [{ bytes: dt1(pinpAddr(n, PINP.POS_V), to14(clamp(cmd.value, -50, 50) * 10)) }];
+      case 'dskOn':
+        return [{ bytes: dt1(ADDR.DSK, [cmd.on ? 1 : 0]) }];
+      case 'fade': {
+        const v = clamp(cmd.value, -63, 63);
+        return [
+          { bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0) },
+          { bytes: cc(CC.FADE_RIGHT, v > 0 ? v : 0) },
+        ];
+      }
+      case 'memory':
+        return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
+      case 'label':
+        return []; // app-only, nothing sent to the switcher
+    }
+    return null;
+  }
+
+  /** Requests used to read the switcher's current state. */
+  function pollRequests() {
+    return [
+      rq1(ADDR.PGM, 2), // PGM + PST
+      rq1(ADDR.TRANS_TIME, 1),
+      rq1(ADDR.TRANS_TYPE, 1),
+      rq1(pinpAddr(1, 0), 10),
+      rq1(pinpAddr(2, 0), 10),
+      rq1(ADDR.DSK, 1),
+    ];
+  }
+
+  /** Parse an incoming DT1 SysEx. Returns { addr, data } or null. */
+  function parseDT1(msg) {
+    if (!msg || msg.length < 13) return null;
+    for (let i = 0; i < HEADER.length; i++) if (msg[i] !== HEADER[i]) return null;
+    if (msg[7] !== DT1 || msg[msg.length - 1] !== 0xf7) return null;
+    const body = Array.prototype.slice.call(msg, 8, msg.length - 2);
+    if (checksum(body) !== msg[msg.length - 2]) return null;
+    return { addr: body.slice(0, 3), data: body.slice(3) };
+  }
+
+  /** Apply DT1 data to a state object. Returns true if anything changed. */
+  function applyDT1(state, addr, data) {
+    const bytes = {};
+    data.forEach((b, i) => {
+      bytes[(addr[0] << 14) | (addr[1] << 7) | (addr[2] + i)] = b;
+    });
+    const at = (a) => bytes[(a[0] << 14) | (a[1] << 7) | a[2]];
+    let changed = false;
+    function set(obj, key, val) {
+      if (val === undefined || obj[key] === val) return;
+      obj[key] = val;
+      changed = true;
+    }
+    let v;
+    if ((v = at(ADDR.PGM)) !== undefined) set(state, 'pgm', v + 1);
+    if ((v = at(ADDR.PST)) !== undefined) set(state, 'pst', v + 1);
+    if ((v = at(ADDR.TRANS_TIME)) !== undefined) set(state, 'transTime', v);
+    if ((v = at(ADDR.TRANS_TYPE)) !== undefined) set(state, 'transType', v);
+    if ((v = at(ADDR.DSK)) !== undefined) set(state.dsk, 'on', v === 1);
+    for (const n of [1, 2]) {
+      const p = state.pinp[n - 1];
+      if ((v = at(pinpAddr(n, PINP.PGM_SW))) !== undefined) set(p, 'on', v === 1);
+      if ((v = at(pinpAddr(n, PINP.SOURCE))) !== undefined) set(p, 'source', v);
+      const two = (off, scale) => {
+        const hi = at(pinpAddr(n, off));
+        const lo = at(pinpAddr(n, off + 1));
+        return hi === undefined || lo === undefined ? undefined : Math.round(from14(hi, lo) / scale);
+      };
+      set(p, 'posH', two(PINP.POS_H, 10));
+      set(p, 'posV', two(PINP.POS_V, 10));
+      set(p, 'size', two(PINP.SIZE, 10));
+    }
+    return changed;
+  }
+
+  function initialState() {
+    const labels = [];
+    for (let i = 1; i <= 8; i++) labels.push('HDMI ' + i);
+    return {
+      switcher: { connected: false, device: '' },
+      demo: false,
+      pgm: 1,
+      pst: 2,
+      transTime: 10,
+      transType: 0,
+      pinp: [
+        { on: false, source: 2, size: 35, posH: 30, posV: -25 },
+        { on: false, source: 8, size: 20, posH: -40, posV: 40 },
+      ],
+      dsk: { on: false },
+      fade: 0,
+      memory: 0,
+      labels,
+    };
+  }
+
+  /** Optimistically apply a command to state (the poll corrects it later). */
+  function applyCommand(state, cmd) {
+    const n = cmd.n === 2 ? 2 : 1;
+    const p = state.pinp[n - 1];
+    switch (cmd.type) {
+      case 'pgm': state.pgm = clamp(cmd.input, 1, 8); break;
+      case 'pst': state.pst = clamp(cmd.input, 1, 8); break;
+      case 'cut':
+      case 'auto': { const t = state.pgm; state.pgm = state.pst; state.pst = t; break; }
+      case 'transTime': state.transTime = clamp(cmd.value, 0, 40); break;
+      case 'transType': state.transType = clamp(cmd.value, 0, 1); break;
+      case 'pinpOn': p.on = !!cmd.on; break;
+      case 'pinpSource': p.source = clamp(cmd.source, 0, 15); break;
+      case 'pinpSize': p.size = clamp(cmd.value, 10, 100); break;
+      case 'pinpPosH': p.posH = clamp(cmd.value, -50, 50); break;
+      case 'pinpPosV': p.posV = clamp(cmd.value, -50, 50); break;
+      case 'dskOn': state.dsk.on = !!cmd.on; break;
+      case 'fade': state.fade = clamp(cmd.value, -63, 63); break;
+      case 'memory': state.memory = clamp(cmd.memory, 1, 8); break;
+      case 'label': {
+        const i = clamp(cmd.input, 1, 8) - 1;
+        const name = String(cmd.name == null ? '' : cmd.name).slice(0, 24).trim();
+        state.labels[i] = name || 'HDMI ' + (i + 1);
+        break;
+      }
+    }
+  }
+
+  function describe(cmd, state) {
+    const name = (i) => (state && state.labels[i - 1]) || 'HDMI ' + i;
+    switch (cmd.type) {
+      case 'pgm': return 'Program → ' + cmd.input + ' (' + name(cmd.input) + ')';
+      case 'pst': return 'Preview → ' + cmd.input + ' (' + name(cmd.input) + ')';
+      case 'cut': return 'CUT';
+      case 'auto': return 'AUTO';
+      case 'transTime': return 'Transition time ' + (cmd.value / 10).toFixed(1) + ' s';
+      case 'transType': return 'Transition ' + (cmd.value ? 'Wipe' : 'Mix');
+      case 'pinpOn': return 'PinP ' + (cmd.n || 1) + (cmd.on ? ' ON' : ' OFF');
+      case 'pinpSource': return 'PinP ' + (cmd.n || 1) + ' source ' + SOURCES[cmd.source];
+      case 'pinpSize': return 'PinP ' + (cmd.n || 1) + ' size ' + cmd.value + '%';
+      case 'pinpPosH': return 'PinP ' + (cmd.n || 1) + ' position H ' + cmd.value + '%';
+      case 'pinpPosV': return 'PinP ' + (cmd.n || 1) + ' position V ' + cmd.value + '%';
+      case 'dskOn': return 'DSK' + (cmd.on ? ' ON' : ' OFF');
+      case 'fade': return 'Output fade ' + cmd.value;
+      case 'memory': return 'Recall memory ' + cmd.memory;
+      case 'label': return 'Rename input ' + cmd.input + ' → ' + cmd.name;
+    }
+    return cmd.type;
+  }
+
+  function hex(bytes) {
+    return Array.prototype.map.call(bytes, (b) => ('0' + b.toString(16).toUpperCase()).slice(-2)).join(' ');
+  }
+
+  return {
+    HEADER, ADDR, PINP, CC, SOURCES, COMMAND_TYPES,
+    checksum, dt1, rq1, to14, from14, cc, pc,
+    buildCommand, pollRequests, parseDT1, applyDT1, applyCommand,
+    initialState, describe, hex, clamp,
+  };
+});

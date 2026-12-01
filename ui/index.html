@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<title>V-8HD Controller</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      </div>
+      <div>
+        <div class="title">V-8HD Controller</div>
+        <div class="sub" id="sub">Starting…</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <label class="field-inline host-only" id="deviceWrap" hidden>Device
+        <select id="devicePick" aria-label="MIDI device"></select>
+      </label>
+      <div class="pill" id="hostPill" hidden></div>
+      <div class="pill" id="statusPill"><span class="dot"></span><span id="statusText">Not connected</span></div>
+      <button class="btn host-only" id="testBtn" type="button" hidden>Test connection</button>
+      <button class="btn host-only" id="demoBtn" type="button" hidden aria-pressed="false">Demo mode: Off</button>
+      <button class="btn icon" id="settingsBtn" type="button" aria-label="Settings" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <main class="main">
+    <section class="left">
+      <div class="card">
+        <div class="card-head"><h2>Program</h2><span class="hint">On air</span></div>
+        <div class="bus" id="pgmRow"></div>
+        <div class="card-head"><h2>Preview</h2><span class="hint">Next up</span></div>
+        <div class="bus" id="pstRow"></div>
+        <div class="take">
+          <button class="btn take-btn" id="cutBtn" type="button">CUT</button>
+          <button class="btn take-btn primary" id="autoBtn" type="button">AUTO</button>
+          <div class="take-settings">
+            <label class="field">Transition
+              <select id="transType"><option value="0">Mix</option><option value="1">Wipe</option></select>
+            </label>
+            <label class="field grow"><span>Time · <b id="transTimeLabel">1.0 s</b></span>
+              <input type="range" id="transTime" min="0" max="40" step="1">
+            </label>
+          </div>
+        </div>
+        <button class="link-btn" id="renameBtn" type="button">Rename inputs…</button>
+      </div>
+
+      <div class="row-wrap" id="pinpWrap"></div>
+    </section>
+
+    <aside class="right">
+      <div class="card">
+        <h2>Output</h2>
+        <button class="btn toggle" id="dskBtn" type="button" aria-pressed="false">DSK: Off</button>
+        <label class="field"><span>Output fade · <b id="fadeLabel">Normal</b></span>
+          <input type="range" id="fade" min="-63" max="63" step="1">
+        </label>
+        <div class="fade-ends"><span>◀ Left function</span><span>Right function ▶</span></div>
+        <button class="btn" id="fadeReset" type="button">Back to normal</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Memories</h2><span class="hint">Saved on the switcher</span></div>
+        <div class="mem-grid" id="memGrid"></div>
+      </div>
+
+      <div class="card log-card">
+        <div class="card-head"><h2>Activity</h2><button class="link-btn" id="clearLog" type="button">Clear</button></div>
+        <div class="log" id="log" aria-live="polite"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>Shortcuts: 1–8 preview · Shift+1–8 program · Space cut · Enter auto</span>
+    <span id="netInfo"></span>
+  </footer>
+</div>
+
+<div class="overlay" id="pinDialog" hidden>
+  <form class="dialog" id="pinForm">
+    <h2>Enter PIN</h2>
+    <p>The booth computer asks for a PIN before it accepts commands.</p>
+    <input id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN">
+    <p class="error" id="pinError" hidden>That PIN didn’t work.</p>
+    <button class="btn primary" type="submit">Connect</button>
+  </form>
+</div>
+
+<div class="overlay" id="renameDialog" hidden>
+  <form class="dialog" id="renameForm">
+    <h2>Rename inputs</h2>
+    <p>Names show on every computer connected to this switcher.</p>
+    <div class="rename-grid" id="renameGrid"></div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="renameCancel">Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
+<script src="protocol.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

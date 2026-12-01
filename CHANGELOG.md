@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0 (2026-12-01)
+
+First version.
+
+- Control panel: program/preview rows, CUT, AUTO, Mix/Wipe and transition time, PinP 1 and 2 (on/off, source, size, position), DSK on/off, output fade, memories 1–8
+- Host mode: finds the V-8HD over USB automatically, reconnects if unplugged, reads the switcher's state every 2 seconds so the app stays in sync with the front panel
+- Remote mode: finds the booth computer on the network automatically or by IP address, optional PIN
+- Phone/tablet control in any browser
+- Rename inputs (shared with all connected computers), activity log, demo mode, keyboard shortcuts
+- Keeps the host computer awake and can start at login

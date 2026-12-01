@@ -1,0 +1,200 @@
+/*
+ * Engine: talks to the V-8HD over Web MIDI (host computer only).
+ * Keeps the shared state, sends commands, polls the switcher for changes.
+ */
+(function () {
+  'use strict';
+  const P = window.V8Protocol;
+  const POLL_MS = 2000;
+  const DEVICE_MATCH = /V-?8\s*HD/i;
+
+  class Engine {
+    constructor(opts) {
+      this.onState = opts.onState || function () {};
+      this.onLog = opts.onLog || function () {};
+      this.state = P.initialState();
+      if (opts.labels && opts.labels.length === 8) this.state.labels = opts.labels.slice();
+      this.access = null;
+      this.output = null;
+      this.input = null;
+      this.preferredName = opts.deviceName || '';
+      this.devices = [];
+      this.waitingForReply = null;
+      this.pollTimer = null;
+      this.queue = Promise.resolve();
+    }
+
+    log(dir, text, source) {
+      this.onLog({ t: Date.now(), dir, text, source: source || 'local' });
+    }
+
+    emit() {
+      this.onState(JSON.parse(JSON.stringify(this.state)));
+    }
+
+    async init() {
+      if (!navigator.requestMIDIAccess) {
+        this.log('error', 'This computer does not support Web MIDI. Turn on Demo mode to try the app.');
+        this.emit();
+        return;
+      }
+      try {
+        this.access = await navigator.requestMIDIAccess({ sysex: true });
+      } catch (e) {
+        this.log('error', 'MIDI access was blocked: ' + (e && e.message ? e.message : e));
+        this.emit();
+        return;
+      }
+      this.access.onstatechange = () => this.scan();
+      this.scan();
+      this.pollTimer = setInterval(() => this.poll(), POLL_MS);
+    }
+
+    listDevices() {
+      if (!this.access) return [];
+      const names = [];
+      this.access.outputs.forEach((o) => names.push(o.name));
+      return names;
+    }
+
+    selectDevice(name) {
+      this.preferredName = name || '';
+      this.scan(true);
+    }
+
+    scan(force) {
+      if (!this.access) return;
+      const outputs = [];
+      this.access.outputs.forEach((o) => outputs.push(o));
+      const inputs = [];
+      this.access.inputs.forEach((i) => inputs.push(i));
+      this.devices = outputs.map((o) => o.name);
+
+      const pick = (list) =>
+        list.find((p) => this.preferredName && p.name === this.preferredName && p.state !== 'disconnected') ||
+        list.find((p) => DEVICE_MATCH.test(p.name) && p.state !== 'disconnected') ||
+        null;
+      const out = pick(outputs);
+      const inp = out ? inputs.find((i) => i.name === out.name) || pick(inputs) : null;
+
+      if (!force && out === this.output && inp === this.input) {
+        this.emit();
+        return;
+      }
+      if (this.input) this.input.onmidimessage = null;
+      this.output = out;
+      this.input = inp;
+      if (this.input) this.input.onmidimessage = (e) => this.onMessage(e.data);
+
+      const was = this.state.switcher.connected;
+      this.state.switcher.connected = !!out;
+      this.state.switcher.device = out ? out.name : '';
+      if (out && !was) {
+        this.log('info', 'Connected to ' + out.name);
+        this.poll();
+      } else if (!out && was) {
+        this.log('error', 'V-8HD disconnected. Check the USB cable and that the switcher is on.');
+      }
+      this.emit();
+    }
+
+    setDemo(on) {
+      this.state.demo = !!on;
+      this.log('info', on ? 'Demo mode on: commands are shown here but not sent.' : 'Demo mode off.');
+      this.emit();
+    }
+
+    send(bytes) {
+      if (!this.output) return false;
+      try {
+        this.output.send(bytes);
+        return true;
+      } catch (e) {
+        this.log('error', 'Send failed: ' + e.message);
+        return false;
+      }
+    }
+
+    /** Run an app command from this computer or a remote. */
+    execute(cmd, source) {
+      const msgs = P.buildCommand(cmd);
+      if (msgs === null) {
+        this.log('error', 'Ignored unknown command', source);
+        return;
+      }
+      const text = P.describe(cmd, this.state);
+      P.applyCommand(this.state, cmd);
+      if (cmd.type === 'label') {
+        this.log('info', text, source);
+        this.emit();
+        return;
+      }
+      if (this.state.demo) {
+        this.log('out', text + '  [demo: ' + msgs.map((m) => P.hex(m.bytes)).join(' | ') + ']', source);
+        this.emit();
+        return;
+      }
+      if (!this.output) {
+        this.log('error', text + ' not sent: V-8HD is not connected.', source);
+        this.emit();
+        return;
+      }
+      this.log('out', text, source);
+      this.emit();
+      // Keep messages in order, with small gaps the switcher needs
+      this.queue = this.queue.then(async () => {
+        for (const m of msgs) {
+          await wait(Math.max(m.delay || 0, 20));
+          this.send(m.bytes);
+        }
+      });
+    }
+
+    poll() {
+      if (!this.output || this.state.demo) return;
+      this.queue = this.queue.then(async () => {
+        for (const req of P.pollRequests()) {
+          await wait(25);
+          this.send(req);
+        }
+      });
+    }
+
+    /** Ask the switcher for its state and report whether it answers. */
+    testConnection() {
+      if (this.state.demo) {
+        this.log('info', 'Demo mode is on. Turn it off to test the real switcher.');
+        return;
+      }
+      if (!this.output) {
+        this.log('error', 'No V-8HD found. Check the USB cable, that the switcher is on, and the device list.');
+        return;
+      }
+      this.log('info', 'Testing connection to ' + this.output.name + '…');
+      clearTimeout(this.waitingForReply);
+      this.waitingForReply = setTimeout(() => {
+        this.waitingForReply = null;
+        this.log('error', 'No reply from the V-8HD. Commands may still work. Check that MIDI/USB control is enabled in the switcher’s menu.');
+      }, 2000);
+      this.send(P.rq1(P.ADDR.PGM, 2));
+    }
+
+    onMessage(data) {
+      if (data[0] !== 0xf0) return; // only SysEx replies are used for state
+      const parsed = P.parseDT1(data);
+      if (!parsed) return;
+      if (this.waitingForReply) {
+        clearTimeout(this.waitingForReply);
+        this.waitingForReply = null;
+        this.log('in', '✓ V-8HD responded');
+      }
+      if (P.applyDT1(this.state, parsed.addr, parsed.data)) this.emit();
+    }
+  }
+
+  function wait(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  window.V8Engine = Engine;
+})();

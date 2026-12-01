@@ -1,0 +1,28 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+const isLocal = location.protocol === 'file:';
+
+const api = {
+  isElectron: true,
+  openSetup: () => ipcRenderer.send('app:openSetup'),
+};
+
+if (isLocal) {
+  Object.assign(api, {
+    // setup screen
+    getSetup: () => ipcRenderer.invoke('app:getSetup'),
+    saveSetup: (s) => ipcRenderer.invoke('app:saveSetup', s),
+    connectRemote: (t) => ipcRenderer.invoke('app:connectRemote', t),
+    backToPanel: () => ipcRenderer.send('app:backToPanel'),
+    onHosts: (cb) => ipcRenderer.on('app:hosts', (e, list) => cb(list)),
+    // host control panel
+    getHostInfo: () => ipcRenderer.invoke('host:info'),
+    pushState: (state) => ipcRenderer.send('host:state', state),
+    pushLog: (entry) => ipcRenderer.send('host:log', entry),
+    saveDevice: (name) => ipcRenderer.send('host:device', name),
+    onRemoteCmd: (cb) => ipcRenderer.on('host:cmd', (e, cmd, ip) => cb(cmd, ip)),
+  });
+}
+
+contextBridge.exposeInMainWorld('v8app', api);

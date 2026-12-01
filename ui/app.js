@@ -1,0 +1,393 @@
+/*
+ * Control panel UI. Runs in three places:
+ *  - host window (Electron, file://): drives the V-8HD through the local Engine
+ *  - remote window (Electron, loaded from the host over http)
+ *  - any phone/tablet/computer browser pointed at the host (http)
+ */
+(function () {
+  'use strict';
+  const P = window.V8Protocol;
+  const $ = (id) => document.getElementById(id);
+  const app = window.v8app || null;
+  const isLocal = location.protocol === 'file:';
+
+  let state = P.initialState();
+  let transport = null;
+  let mode = isLocal ? 'host' : 'remote';
+  let dragging = null; // id of slider being dragged (don't overwrite it from state)
+
+  // ---------- build static UI ----------
+  function buildBus(rowId, type) {
+    const row = $(rowId);
+    for (let i = 1; i <= 8; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'src';
+      b.dataset.input = i;
+      b.innerHTML = '<span>' + i + '</span><small></small>';
+      b.addEventListener('click', () => send({ type, input: i }));
+      row.appendChild(b);
+    }
+  }
+  buildBus('pgmRow', 'pgm');
+  buildBus('pstRow', 'pst');
+
+  function sourceOptions() {
+    return P.SOURCES.map((s, i) => '<option value="' + i + '">' + s + '</option>').join('');
+  }
+
+  [1, 2].forEach((n) => {
+    const card = document.createElement('div');
+    card.className = 'card pinp';
+    card.innerHTML =
+      '<div class="card-head"><h2>PinP ' + n + '</h2><button class="btn toggle" type="button" id="pinpOn' + n + '" aria-pressed="false">OFF</button></div>' +
+      '<label class="field">Source<select id="pinpSrc' + n + '">' + sourceOptions() + '</select></label>' +
+      '<label class="field"><span>Size · <b id="pinpSizeL' + n + '"></b></span><input type="range" min="10" max="100" id="pinpSize' + n + '"></label>' +
+      '<label class="field"><span>Position H · <b id="pinpPosHL' + n + '"></b></span><input type="range" min="-50" max="50" id="pinpPosH' + n + '"></label>' +
+      '<label class="field"><span>Position V · <b id="pinpPosVL' + n + '"></b></span><input type="range" min="-50" max="50" id="pinpPosV' + n + '"></label>';
+    $('pinpWrap').appendChild(card);
+    $('pinpOn' + n).addEventListener('click', () => send({ type: 'pinpOn', n, on: !state.pinp[n - 1].on }));
+    $('pinpSrc' + n).addEventListener('change', (e) => send({ type: 'pinpSource', n, source: Number(e.target.value) }));
+    slider('pinpSize' + n, (v) => send({ type: 'pinpSize', n, value: v }), (v) => ($('pinpSizeL' + n).textContent = v + '%'));
+    slider('pinpPosH' + n, (v) => send({ type: 'pinpPosH', n, value: v }), (v) => ($('pinpPosHL' + n).textContent = signed(v) + '%'));
+    slider('pinpPosV' + n, (v) => send({ type: 'pinpPosV', n, value: v }), (v) => ($('pinpPosVL' + n).textContent = signed(v) + '%'));
+  });
+
+  for (let m = 1; m <= 8; m++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = 'Memory ' + m;
+    b.dataset.memory = m;
+    b.addEventListener('click', () => send({ type: 'memory', memory: m }));
+    $('memGrid').appendChild(b);
+  }
+
+  function signed(v) {
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  }
+
+  /** Range input that sends while dragging (throttled) and on release. */
+  function slider(id, onSend, onLabel) {
+    const el = $(id);
+    let timer = null;
+    let pending = null;
+    const flush = () => {
+      timer = null;
+      if (pending !== null) {
+        onSend(pending);
+        pending = null;
+      }
+    };
+    el.addEventListener('pointerdown', () => (dragging = id));
+    el.addEventListener('input', () => {
+      const v = Number(el.value);
+      if (onLabel) onLabel(v);
+      pending = v;
+      if (!timer) timer = setTimeout(flush, 80);
+    });
+    el.addEventListener('change', () => {
+      dragging = null;
+      clearTimeout(timer);
+      pending = Number(el.value);
+      flush();
+    });
+    el.addEventListener('blur', () => (dragging = dragging === id ? null : dragging));
+  }
+
+  $('cutBtn').addEventListener('click', () => send({ type: 'cut' }));
+  $('autoBtn').addEventListener('click', () => send({ type: 'auto' }));
+  $('transType').addEventListener('change', (e) => send({ type: 'transType', value: Number(e.target.value) }));
+  slider('transTime', (v) => send({ type: 'transTime', value: v }), (v) => ($('transTimeLabel').textContent = (v / 10).toFixed(1) + ' s'));
+  $('dskBtn').addEventListener('click', () => send({ type: 'dskOn', on: !state.dsk.on }));
+  slider('fade', (v) => send({ type: 'fade', value: v }), fadeLabel);
+  $('fadeReset').addEventListener('click', () => send({ type: 'fade', value: 0 }));
+  $('clearLog').addEventListener('click', () => ($('log').innerHTML = ''));
+
+  function fadeLabel(v) {
+    $('fadeLabel').textContent = v === 0 ? 'Normal' : (v < 0 ? 'Left ' : 'Right ') + Math.round((Math.abs(v) / 63) * 100) + '%';
+  }
+
+  // Rename dialog
+  $('renameBtn').addEventListener('click', () => {
+    const grid = $('renameGrid');
+    grid.innerHTML = '';
+    state.labels.forEach((name, i) => {
+      const l = document.createElement('label');
+      l.textContent = 'Input ' + (i + 1);
+      const input = document.createElement('input');
+      input.maxLength = 24;
+      input.value = name;
+      input.dataset.input = i + 1;
+      l.appendChild(input);
+      grid.appendChild(l);
+    });
+    $('renameDialog').hidden = false;
+    grid.querySelector('input').focus();
+  });
+  $('renameCancel').addEventListener('click', () => ($('renameDialog').hidden = true));
+  $('renameForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('renameGrid').querySelectorAll('input').forEach((input) => {
+      const i = Number(input.dataset.input);
+      if (input.value.trim() !== state.labels[i - 1]) send({ type: 'label', input: i, name: input.value });
+    });
+    $('renameDialog').hidden = true;
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+    if (!$('pinDialog').hidden || !$('renameDialog').hidden) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const m = /^Digit([1-8])$/.exec(e.code);
+    if (m) {
+      e.preventDefault();
+      send({ type: e.shiftKey ? 'pgm' : 'pst', input: Number(m[1]) });
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      send({ type: 'cut' });
+    } else if (e.code === 'Enter' && t.tagName !== 'BUTTON') {
+      e.preventDefault();
+      send({ type: 'auto' });
+    }
+  });
+
+  if (app && app.isElectron) {
+    $('settingsBtn').hidden = false;
+    $('settingsBtn').addEventListener('click', () => app.openSetup());
+  }
+
+  // ---------- render ----------
+  function render() {
+    const s = state;
+    document.querySelectorAll('#pgmRow .src').forEach((b) => {
+      const i = Number(b.dataset.input);
+      b.classList.toggle('pgm', s.pgm === i);
+      b.querySelector('small').textContent = s.labels[i - 1];
+      b.setAttribute('aria-label', 'Program ' + i + ' ' + s.labels[i - 1] + (s.pgm === i ? ', on air' : ''));
+    });
+    document.querySelectorAll('#pstRow .src').forEach((b) => {
+      const i = Number(b.dataset.input);
+      b.classList.toggle('pst', s.pst === i);
+      b.querySelector('small').textContent = s.labels[i - 1];
+      b.setAttribute('aria-label', 'Preview ' + i + ' ' + s.labels[i - 1] + (s.pst === i ? ', selected' : ''));
+    });
+    $('transType').value = String(s.transType);
+    setSlider('transTime', s.transTime, (v) => ($('transTimeLabel').textContent = (v / 10).toFixed(1) + ' s'));
+    [1, 2].forEach((n) => {
+      const p = s.pinp[n - 1];
+      const btn = $('pinpOn' + n);
+      btn.textContent = p.on ? 'ON' : 'OFF';
+      btn.classList.toggle('on', p.on);
+      btn.setAttribute('aria-pressed', String(p.on));
+      if (document.activeElement !== $('pinpSrc' + n)) $('pinpSrc' + n).value = String(p.source);
+      setSlider('pinpSize' + n, p.size, (v) => ($('pinpSizeL' + n).textContent = v + '%'));
+      setSlider('pinpPosH' + n, p.posH, (v) => ($('pinpPosHL' + n).textContent = signed(v) + '%'));
+      setSlider('pinpPosV' + n, p.posV, (v) => ($('pinpPosVL' + n).textContent = signed(v) + '%'));
+    });
+    $('dskBtn').textContent = 'DSK: ' + (s.dsk.on ? 'On' : 'Off');
+    $('dskBtn').classList.toggle('on', s.dsk.on);
+    $('dskBtn').setAttribute('aria-pressed', String(s.dsk.on));
+    setSlider('fade', s.fade, fadeLabel);
+    document.querySelectorAll('#memGrid .btn').forEach((b) => b.classList.toggle('last', Number(b.dataset.memory) === s.memory));
+
+    const pill = $('statusPill');
+    pill.classList.remove('ok', 'warn', 'bad');
+    if (s.demo) {
+      pill.classList.add('warn');
+      $('statusText').textContent = 'Demo mode';
+    } else if (s.switcher.connected) {
+      pill.classList.add('ok');
+      $('statusText').textContent = 'V-8HD connected';
+    } else {
+      pill.classList.add('bad');
+      $('statusText').textContent = 'V-8HD not found';
+    }
+    $('demoBtn').textContent = 'Demo mode: ' + (s.demo ? 'On' : 'Off');
+    $('demoBtn').setAttribute('aria-pressed', String(s.demo));
+  }
+
+  function setSlider(id, value, label) {
+    if (dragging === id) return;
+    $(id).value = String(value);
+    label(value);
+  }
+
+  function addLog(e) {
+    const div = document.createElement('div');
+    div.className = e.dir || '';
+    const time = new Date(e.t || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const arrow = e.dir === 'out' ? '→ ' : '';
+    const who = e.source && e.source !== 'local' ? '  (from ' + e.source + ')' : '';
+    const ts = document.createElement('span');
+    ts.className = 'time';
+    ts.textContent = time;
+    div.appendChild(ts);
+    div.appendChild(document.createTextNode(arrow + e.text + who));
+    const log = $('log');
+    log.appendChild(div);
+    while (log.children.length > 200) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function banner(text) {
+    $('banner').hidden = !text;
+    $('banner').textContent = text || '';
+  }
+
+  function send(cmd) {
+    if (transport) transport.send(cmd);
+  }
+
+  // ---------- host: talk to the switcher directly ----------
+  async function startHost() {
+    const info = app && app.getHostInfo ? await app.getHostInfo() : null;
+    document.querySelectorAll('.host-only').forEach((el) => (el.hidden = false));
+    const engine = new window.V8Engine({
+      labels: info && info.labels,
+      deviceName: info && info.deviceName,
+      onState: (s) => {
+        state = s;
+        render();
+        if (app && app.pushState) app.pushState(s);
+      },
+      onLog: (e) => {
+        addLog(e);
+        if (app && app.pushLog) app.pushLog(e);
+      },
+    });
+    transport = { send: (cmd) => engine.execute(cmd, 'local') };
+    if (app && app.onRemoteCmd) app.onRemoteCmd((cmd, ip) => engine.execute(cmd, ip || 'remote'));
+
+    $('sub').textContent = (info ? 'v' + info.version + ' · ' : '') + 'Host: ' + (info ? info.name : 'this computer');
+    if (info) {
+      const where = info.addresses.length ? info.addresses.map((a) => a + ':' + info.port).join(' or ') : 'port ' + info.port;
+      $('netInfo').textContent = 'Other computers connect to ' + where + (info.pinSet ? ' (PIN required)' : '');
+    }
+
+    $('demoBtn').addEventListener('click', () => engine.setDemo(!engine.state.demo));
+    $('testBtn').addEventListener('click', () => engine.testConnection());
+    $('devicePick').addEventListener('change', (e) => {
+      engine.selectDevice(e.target.value);
+      if (app && app.saveDevice) app.saveDevice(e.target.value);
+    });
+
+    await engine.init();
+    if (info && info.demo) engine.setDemo(true);
+    const refreshDevices = () => {
+      const list = engine.listDevices();
+      const sel = $('devicePick');
+      const current = engine.state.switcher.device;
+      const html = list.length
+        ? list.map((n) => '<option' + (n === current ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('')
+        : '<option value="">No MIDI devices</option>';
+      if (sel.innerHTML !== html) sel.innerHTML = html;
+    };
+    refreshDevices();
+    setInterval(refreshDevices, 2000);
+  }
+
+  // ---------- remote: talk to the host over the network ----------
+  function startRemote() {
+    $('hostPill').hidden = false;
+    let pin = '';
+    try {
+      pin = localStorage.getItem('v8hd-pin') || '';
+    } catch (e) {}
+    let source = null;
+
+    const hostPill = (ok, text) => {
+      const el = $('hostPill');
+      el.className = 'pill ' + (ok ? 'ok' : 'bad');
+      el.innerHTML = '<span class="dot"></span>';
+      el.appendChild(document.createTextNode(text));
+    };
+
+    transport = {
+      send(cmd) {
+        fetch('/api/cmd', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-PIN': pin },
+          body: JSON.stringify(cmd),
+        })
+          .then((r) => {
+            if (r.status === 401) askPin(true);
+            else if (!r.ok) addLog({ dir: 'error', text: 'The booth computer rejected the command.' });
+          })
+          .catch(() => addLog({ dir: 'error', text: 'Could not reach the booth computer.' }));
+      },
+    };
+
+    async function connect() {
+      let info;
+      try {
+        info = await (await fetch('/api/info', { cache: 'no-store' })).json();
+      } catch (e) {
+        hostPill(false, 'Booth computer offline');
+        banner('Can’t reach the booth computer. Make sure it’s on and the V-8HD Controller app is running. Retrying…');
+        setTimeout(connect, 3000);
+        return;
+      }
+      $('sub').textContent = 'v' + info.version + ' · Remote control';
+      if (info.pinRequired) {
+        const ok = pin && (await fetch('/api/check', { headers: { 'X-PIN': pin } }).then((r) => r.ok, () => false));
+        if (!ok) return askPin(!!pin);
+      }
+      openStream(info);
+    }
+
+    function openStream(info) {
+      if (source) source.close();
+      source = new EventSource('/api/events' + (pin ? '?pin=' + encodeURIComponent(pin) : ''));
+      source.addEventListener('open', () => {
+        hostPill(true, info.name);
+        banner('');
+      });
+      source.addEventListener('state', (e) => {
+        state = JSON.parse(e.data);
+        render();
+        if (!state.switcher.connected && !state.demo) banner('The booth computer is running, but the V-8HD isn’t connected to it. Check the USB cable and that the switcher is on.');
+        else banner('');
+      });
+      source.addEventListener('log', (e) => addLog(JSON.parse(e.data)));
+      source.addEventListener('error', () => {
+        hostPill(false, info.name + ' (reconnecting)');
+        banner('Lost connection to the booth computer. Reconnecting…');
+      });
+    }
+
+    function askPin(wrong) {
+      $('pinError').hidden = !wrong;
+      $('pinDialog').hidden = false;
+      $('pinInput').value = '';
+      $('pinInput').focus();
+    }
+    $('pinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tryPin = $('pinInput').value.trim();
+      const ok = await fetch('/api/check', { headers: { 'X-PIN': tryPin } }).then((r) => r.ok, () => false);
+      if (!ok) {
+        $('pinError').hidden = false;
+        return;
+      }
+      pin = tryPin;
+      try {
+        localStorage.setItem('v8hd-pin', pin);
+      } catch (err) {}
+      $('pinDialog').hidden = true;
+      connect();
+    });
+
+    connect();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  render();
+  if (mode === 'host') startHost();
+  else startRemote();
+})();

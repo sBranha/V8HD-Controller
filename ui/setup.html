@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+<title>V-8HD Controller setup</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="setup">
+  <div>
+    <h1>V-8HD Controller setup</h1>
+    <p class="lead" id="lead">How will this computer be used?</p>
+  </div>
+  <p class="error" id="error" hidden></p>
+
+  <div class="choices" role="group" aria-label="Mode">
+    <button class="choice" type="button" id="chooseHost" aria-pressed="false">
+      <b>This computer is plugged into the V-8HD</b>
+      <span>Host: it controls the switcher over USB and lets other computers on the network control it too. Use this in the tech booth.</span>
+    </button>
+    <button class="choice" type="button" id="chooseRemote" aria-pressed="false">
+      <b>Control the switcher from another room</b>
+      <span>Remote: connects over the network to the computer that is plugged into the V-8HD.</span>
+    </button>
+  </div>
+
+  <section class="card" id="hostSection" hidden>
+    <h2>Host settings</h2>
+    <div class="form-row">
+      <label class="field">Name shown to other computers<input type="text" id="hostName" maxlength="40"></label>
+      <label class="field">PIN (optional, numbers only)<input type="text" id="pin" inputmode="numeric" maxlength="8" placeholder="No PIN"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="startAtLogin"> Start this app automatically when the computer starts</label>
+    <p class="note" id="hostNote"></p>
+    <div><button class="btn primary" type="button" id="saveHost">Save and start</button></div>
+  </section>
+
+  <section class="card" id="remoteSection" hidden>
+    <h2>Booth computers found on this network</h2>
+    <div class="host-list" id="hostList"></div>
+    <p class="note" id="searching">Searching… The booth computer must be on, with the app running in host mode.</p>
+    <h2>Or type its address</h2>
+    <div class="form-row">
+      <label class="field">IP address<input type="text" id="manualAddr" placeholder="192.168.1.50"></label>
+      <label class="field">Port<input type="number" id="manualPort" value="8723" min="1024" max="65000"></label>
+    </div>
+    <p class="note">The booth computer shows its address at the bottom of its V-8HD Controller window.</p>
+    <div><button class="btn primary" type="button" id="connectManual">Connect</button></div>
+  </section>
+
+  <div><button class="link-btn" type="button" id="backBtn" hidden>← Back to the control panel</button></div>
+  <p class="note" id="version"></p>
+</div>
+<script src="setup.js"></script>
+</body>
+</html>
