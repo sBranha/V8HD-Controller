@@ -1,7 +1,7 @@
 {
   "name": "v8hd-controller",
   "productName": "V-8HD Controller",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Control a Roland V-8HD video switcher from Windows or Mac, locally over USB or from another room over the network.",
   "main": "src/main.js",
   "author": "sBranha",

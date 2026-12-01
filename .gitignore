@@ -2,3 +2,10 @@ node_modules/
 dist/
 .DS_Store
 *.log
+android/app/src/main/assets/style.css
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.jks

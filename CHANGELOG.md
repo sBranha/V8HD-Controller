@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (2026-12-01)
+
+- New Android app (remote): finds the booth computer on the Wi-Fi, remembers it, keeps the screen on while open
+- Settings button also shows in the Android app
+
 ## 1.0.0 (2026-12-01)
 
 First version.

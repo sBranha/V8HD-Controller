@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.0.0
+Version 1.0.1
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -13,6 +13,7 @@ Go to **[Releases](../../releases/latest)** and download:
 
 - Windows: `V8HD-Controller-Setup-<version>.exe`
 - Mac: `V8HD-Controller-<version>.dmg` (works on Intel and Apple Silicon)
+- Android phone/tablet: `V8HD-Controller-Android-<version>.apk` (remote only)
 
 The installers are not signed with a paid developer certificate, so the first launch shows a warning:
 
@@ -42,7 +43,14 @@ The app finds the V-8HD automatically. The bottom of the window shows the addres
 2. The booth computer should appear in the list. Click **Connect**. If it doesn't appear (some networks block discovery), type the address shown on the booth computer.
 3. Next time, the app connects straight to the booth computer.
 
-**Phone or tablet:** open a browser and go to the booth computer's address, for example `http://192.168.1.50:8723`.
+### 3. Android phone
+
+1. On the phone, download the `.apk` from Releases and open it. Android asks to allow installs from your browser or Files app: allow it, then tap **Install**.
+2. Join the **same Wi-Fi** as the booth computer (not guest Wi-Fi, not mobile data).
+3. Open **V-8HD Controller**. Tap the booth computer in the list, or type its address.
+4. The app remembers it and connects straight away next time. The back button returns to the list.
+
+**Any other phone or tablet:** open a browser and go to the booth computer's address, for example `http://192.168.1.50:8723`.
 
 ## Using it
 

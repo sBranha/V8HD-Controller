@@ -154,7 +154,7 @@
     }
   });
 
-  if (app && app.isElectron) {
+  if (app && (app.isElectron || typeof app.openSetup === 'function')) {
     $('settingsBtn').hidden = false;
     $('settingsBtn').addEventListener('click', () => app.openSetup());
   }

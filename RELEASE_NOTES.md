@@ -1,4 +1,4 @@
-**Download:** `V8HD-Controller-Setup-*.exe` for Windows, `V8HD-Controller-*.dmg` for Mac (Intel and Apple Silicon).
+**Download:** `V8HD-Controller-Setup-*.exe` for Windows, `V8HD-Controller-*.dmg` for Mac (Intel and Apple Silicon), `V8HD-Controller-Android-*.apk` for Android phones and tablets (remote control over Wi-Fi).
 
 First launch warnings (the app isn't signed with a paid certificate):
 - **Windows:** "Windows protected your PC" → More info → Run anyway.

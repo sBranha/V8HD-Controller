@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V-8HD Controller</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="setup">
+  <div>
+    <h1>V-8HD Controller</h1>
+    <p class="lead">Pick the booth computer to control. This phone must be on the same Wi-Fi as the booth computer.</p>
+  </div>
+  <p class="error" id="error" hidden></p>
+
+  <section class="card">
+    <h2>Booth computers on this network</h2>
+    <div class="host-list" id="hostList"></div>
+    <p class="note" id="searching">Searching… The booth computer must be on, with V-8HD Controller running as host.</p>
+  </section>
+
+  <section class="card">
+    <h2>Or type its address</h2>
+    <div class="form-row">
+      <label class="field">IP address<input type="text" id="addr" inputmode="decimal" placeholder="192.168.1.50" autocomplete="off"></label>
+      <label class="field">Port<input type="number" id="port" value="8723" min="1024" max="65000"></label>
+    </div>
+    <p class="note">The address is shown at the bottom of the V-8HD Controller window on the booth computer.</p>
+    <div><button class="btn primary" type="button" id="connect">Connect</button></div>
+  </section>
+  <p class="note" id="version"></p>
+</div>
+<script src="picker.js"></script>
+</body>
+</html>
