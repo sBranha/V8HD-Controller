@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-01)
+
+- Fix: fading back up from black (and "Back to normal") now clears the fade on the switcher without touching the knob
+
 ## 1.1.1 (2026-12-01)
 
 - Fade to black button (and B key): smooth fade to black and back up, using the OUTPUT FADE knob's left side

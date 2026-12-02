@@ -87,6 +87,19 @@
   const FTB_STEP_MS = 50;
 
   /**
+   * The V-8HD only clears a fade when the OUTPUT FADE knob passes through center,
+   * so after returning to center, step one notch to each side and back.
+   */
+  function centerNudge() {
+    return [
+      { bytes: cc(CC.FADE_RIGHT, 1), delay: 40 },
+      { bytes: cc(CC.FADE_RIGHT, 0), delay: 40 },
+      { bytes: cc(CC.FADE_LEFT, 1), delay: 40 },
+      { bytes: cc(CC.FADE_LEFT, 0), delay: 40 },
+    ];
+  }
+
+  /**
    * Turn an app command into MIDI messages.
    * Returns [{ bytes, delay }] where delay is ms to wait before sending.
    * Returns null for unknown/invalid commands, [] for commands that send nothing.
@@ -121,10 +134,11 @@
         return [{ bytes: dt1(ADDR.DSK, [cmd.on ? 1 : 0]) }];
       case 'fade': {
         const v = clamp(cmd.value, -63, 63);
-        return [
+        const msgs = [
           { bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0) },
           { bytes: cc(CC.FADE_RIGHT, v > 0 ? v : 0) },
         ];
+        return v === 0 ? msgs.concat(centerNudge()) : msgs;
       }
       case 'ftb': {
         // Fade to black (on) or back up (off) by turning the OUTPUT FADE knob left smoothly.
@@ -136,7 +150,7 @@
           const v = Math.round(start + ((target - start) * i) / FTB_STEPS);
           msgs.push({ bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0), delay: FTB_STEP_MS });
         }
-        return msgs;
+        return cmd.on ? msgs : msgs.concat(centerNudge());
       }
       case 'memory':
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];

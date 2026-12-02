@@ -55,7 +55,7 @@ test('memory recall is a program change', () => {
 
 test('fade sends left/right knob CCs', () => {
   assert.deepStrictEqual(P.buildCommand({ type: 'fade', value: -63 }).map((m) => hex(m.bytes)), ['B0 22 3F', 'B0 23 00']);
-  assert.deepStrictEqual(P.buildCommand({ type: 'fade', value: 0 }).map((m) => hex(m.bytes)), ['B0 22 00', 'B0 23 00']);
+  assert.deepStrictEqual(P.buildCommand({ type: 'fade', value: 0 }).map((m) => hex(m.bytes)), ['B0 22 00', 'B0 23 00', 'B0 23 01', 'B0 23 00', 'B0 22 01', 'B0 22 00']);
 });
 
 test('unknown commands are rejected', () => {
@@ -106,6 +106,7 @@ test('fade to black ramps the left knob to full, and back up', () => {
   const up = P.buildCommand({ type: 'ftb', on: false, from: -63 });
   assert.strictEqual(P.hex(up[1].bytes).slice(0, 5), 'B0 22');
   assert.strictEqual(P.hex(up[up.length - 1].bytes), 'B0 22 00');
+  assert.deepStrictEqual(up.slice(-4).map((m) => P.hex(m.bytes)), ['B0 23 01', 'B0 23 00', 'B0 22 01', 'B0 22 00']);
   const s = P.initialState();
   P.applyCommand(s, { type: 'ftb', on: true });
   assert.strictEqual(s.fade, -63);
