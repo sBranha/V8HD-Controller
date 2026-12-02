@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2 (2026-12-01)
+
+- Phones, remote computers and browsers reload the control panel automatically when the booth computer has been updated (they used to keep showing the old version until the app was closed)
+
 ## 1.4.1 (2026-12-01)
 
 - Fix: the Menu's settings list scrolls (long sections like Panel lock and Audio input were cut off)

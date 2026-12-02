@@ -623,6 +623,7 @@
       pin = localStorage.getItem('v8hd-pin') || '';
     } catch (e) {}
     let source = null;
+    let loadedVersion = '';
 
     const hostPill = (ok, text) => {
       const el = $('hostPill');
@@ -656,6 +657,12 @@
         setTimeout(connect, 3000);
         return;
       }
+      // The booth computer was updated since this page loaded: load the new version
+      if (loadedVersion && info.version && info.version !== loadedVersion) {
+        location.reload();
+        return;
+      }
+      loadedVersion = info.version;
       $('sub').textContent = 'v' + info.version + ' · Remote control';
       if (info.pinRequired) {
         const ok = pin && (await fetch('/api/check', { headers: { 'X-PIN': pin } }).then((r) => r.ok, () => false));
@@ -671,6 +678,12 @@
         hostPill(true, info.name);
         banner('');
         if (videoOn) restartImg();
+        // After a reconnect, check whether the booth computer now runs a newer version
+        fetch('/api/info', { cache: 'no-store' })
+          .then((r) => r.json())
+          .then((i) => {
+            if (i.version && loadedVersion && i.version !== loadedVersion) location.reload();
+          }, () => {});
       });
       source.addEventListener('state', (e) => {
         state = JSON.parse(e.data);
