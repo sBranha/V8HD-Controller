@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.3.0
+Version 1.3.1
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -9,7 +9,7 @@ Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either
 
 ## Switcher firmware
 
-Version 1.3.0 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
+Version 1.3.1 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
 
 ## Download
 

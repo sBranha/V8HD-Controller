@@ -39,7 +39,8 @@
   const PINP_BLOCK = [0x0d, 0x0e];
   const PINP = { PGM_SW: 0x00, SOURCE: 0x02, POS_H: 0x04, POS_V: 0x06, SIZE: 0x08, SHAPE: 0x0e, BORDER_COLOR: 0x0f, BORDER_WIDTH: 0x10 };
   const SHAPES = ['Rectangle', 'Circle', 'Diamond'];
-  const BORDER_COLORS = ['White', 'Yellow', 'Cyan', 'Green', 'Magenta', 'Red', 'Blue', 'Black', 'Soft edge'];
+  // Firmware 3.x list (CUSTOM was added before SOFT EDGE)
+  const BORDER_COLORS = ['White', 'Yellow', 'Cyan', 'Green', 'Magenta', 'Red', 'Blue', 'Black', 'Custom', 'Soft edge'];
 
   const CC = { CUT: 52, AUTO: 53, FADE_LEFT: 34, FADE_RIGHT: 35 };
 
@@ -173,7 +174,7 @@
       case 'pinpShape':
         return [{ bytes: dt1(pinpAddr(n, PINP.SHAPE), [clamp(cmd.value, 0, 2)]) }];
       case 'pinpBorderColor':
-        return [{ bytes: dt1(pinpAddr(n, PINP.BORDER_COLOR), [clamp(cmd.value, 0, 8)]) }];
+        return [{ bytes: dt1(pinpAddr(n, PINP.BORDER_COLOR), [clamp(cmd.value, 0, 9)]) }];
       case 'pinpBorderWidth':
         return [{ bytes: dt1(pinpAddr(n, PINP.BORDER_WIDTH), [clamp(cmd.value, 0, 14)]) }];
       case 'dskOn':
@@ -346,7 +347,7 @@
       case 'pinpPosH': p.posH = clamp(cmd.value, -50, 50); break;
       case 'pinpPosV': p.posV = clamp(cmd.value, -50, 50); break;
       case 'pinpShape': p.shape = clamp(cmd.value, 0, 2); break;
-      case 'pinpBorderColor': p.borderColor = clamp(cmd.value, 0, 8); break;
+      case 'pinpBorderColor': p.borderColor = clamp(cmd.value, 0, 9); break;
       case 'pinpBorderWidth': p.borderWidth = clamp(cmd.value, 0, 14); break;
       case 'dskOn': state.dsk.on = !!cmd.on; break;
       case 'fade': state.fade = clamp(cmd.value, -63, 63); break;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 (2026-12-01)
+
+- Fix: PinP border list matches firmware 3.x (Custom added), so Soft edge gives a soft edge again
+
 ## 1.3.0 (2026-12-01)
 
 - Uses V-8HD firmware 3.x commands (switcher firmware 3.11 or later recommended)

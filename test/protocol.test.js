@@ -102,7 +102,8 @@ test('labels are app-only and trimmed', () => {
 
 test('PinP shape and border use addresses 0E, 0F, 10', () => {
   assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpShape', n: 1, value: 1 })[0].bytes.slice(8, 12)), '00 0D 0E 01');
-  assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpBorderColor', n: 2, value: 8 })[0].bytes.slice(8, 12)), '00 0E 0F 08');
+  assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpBorderColor', n: 2, value: 9 })[0].bytes.slice(8, 12)), '00 0E 0F 09');
+  assert.strictEqual(P.BORDER_COLORS[9], 'Soft edge');
   assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpBorderWidth', n: 1, value: 20 })[0].bytes.slice(8, 12)), '00 0D 10 0E');
   const s = P.initialState();
   const data = new Array(17).fill(0);
