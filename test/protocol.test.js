@@ -193,3 +193,19 @@ test('switching stills while one is showing only swaps the image', () => {
   assert.strictEqual(P.hex(m[0].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [9])));
   assert.strictEqual(P.initialState().stills.mode, 'knob');
 });
+
+test('fade to black while a still is up: still out, center, restore knob, then black', () => {
+  const msgs = P.buildCommand({ type: 'ftb', on: true, stillShowing: true, restore: 1 }).map((m) => P.hex(m.bytes));
+  const restoreAt = msgs.indexOf(P.hex(P.dt1([0x02, 0x01, 0x08], [1])));
+  const nudgeAt = msgs.indexOf('B0 23 01');
+  assert.ok(nudgeAt > 0 && restoreAt > nudgeAt);
+  assert.strictEqual(msgs[restoreAt - 1], 'B0 22 00');
+  assert.strictEqual(msgs[msgs.length - 1], 'B0 22 3F');
+  assert.ok(msgs.slice(0, nudgeAt).every((m) => m.startsWith('B0 23')));
+  const s = P.initialState();
+  s.stills.knobStill = 2;
+  s.fade = 63;
+  P.applyCommand(s, { type: 'ftb', on: true, stillShowing: true });
+  assert.strictEqual(s.stills.knobStill, 0);
+  assert.strictEqual(s.fade, -63);
+});

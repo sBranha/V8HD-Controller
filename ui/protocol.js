@@ -170,6 +170,16 @@
       case 'ftb': {
         // Fade to black (on) or back up (off) by turning the OUTPUT FADE knob left smoothly.
         // Factory setting: knob left = fade to black.
+        if (cmd.on && cmd.stillShowing) {
+          // A still is up on the knob's right side: fade it away, pass through center,
+          // put the right side back to normal, then fade to black on the left side
+          const msgs = [];
+          for (let i = 7; i >= 0; i--) msgs.push({ bytes: cc(CC.FADE_RIGHT, Math.round((63 * i) / 8)), delay: FTB_STEP_MS });
+          msgs.push(...centerNudge());
+          msgs.push({ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [clamp(cmd.restore == null ? 1 : cmd.restore, 0, 4)]), delay: 120 });
+          for (let i = 1; i <= FTB_STEPS; i++) msgs.push({ bytes: cc(CC.FADE_LEFT, Math.round((63 * i) / FTB_STEPS)), delay: FTB_STEP_MS });
+          return msgs;
+        }
         const start = clamp(cmd.from == null ? 0 : cmd.from, -63, 63);
         const target = cmd.on ? -63 : 0;
         const msgs = [{ bytes: cc(CC.FADE_RIGHT, 0) }];
@@ -339,7 +349,13 @@
       case 'pinpBorderWidth': p.borderWidth = clamp(cmd.value, 0, 14); break;
       case 'dskOn': state.dsk.on = !!cmd.on; break;
       case 'fade': state.fade = clamp(cmd.value, -63, 63); break;
-      case 'ftb': state.fade = cmd.on ? -63 : 0; break;
+      case 'ftb':
+        state.fade = cmd.on ? -63 : 0;
+        if (cmd.on && state.stills) {
+          state.stills.showing = 0;
+          state.stills.knobStill = 0;
+        }
+        break;
       case 'memory': state.memory = clamp(cmd.memory, 1, 8); break;
       case 'still': {
         const st = state.stills;

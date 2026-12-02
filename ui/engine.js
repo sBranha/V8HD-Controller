@@ -123,7 +123,11 @@
 
     /** Run an app command from this computer or a remote. */
     execute(cmd, source) {
-      if (cmd && cmd.type === 'ftb') cmd = Object.assign({}, cmd, { from: this.state.fade });
+      if (cmd && cmd.type === 'ftb') {
+        const st = this.state.stills;
+        const stillShowing = !!(st && st.mode === 'knob' && this.state.fade > 0 && st.knobStill > 0);
+        cmd = Object.assign({}, cmd, { from: this.state.fade, stillShowing, restore: st ? st.knobRestore : 1 });
+      }
       if (cmd && (cmd.type === 'still' || cmd.type === 'stillBack')) {
         const st = this.state.stills;
         const showing = st.mode === 'knob' && this.state.fade > 0 && st.knobStill > 0;

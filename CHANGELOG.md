@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4 (2026-12-01)
+
+- Fix: Fade to black now works while a still image is showing (fades the still away, then fades to black)
+
 ## 1.2.3 (2026-12-01)
 
 - Fix: if version 1.2.0 left a still assigned to input 8, the app sets input 8 back to HDMI once when it connects
