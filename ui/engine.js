@@ -122,7 +122,46 @@
     }
 
     /** Run an app command from this computer or a remote. */
+    /** Switcher MENU: read a section's values, or change one setting. */
+    menu(cmd, source) {
+      const M = window.V8Menu;
+      if (!M) return;
+      if (!this.state.menu) this.state.menu = {};
+      if (cmd.type === 'menuRead') {
+        const sec = M.sections.find((x) => x.id === cmd.section);
+        if (!sec || !this.output || this.state.demo) return;
+        const items = [];
+        sec.groups.forEach((g) => g.items.forEach((it) => items.push(it)));
+        this.queue = this.queue.then(async () => {
+          for (const it of items) {
+            await wait(20);
+            this.send(P.rq1(it.addr, it.size));
+          }
+        });
+        return;
+      }
+      const it = M.byId[cmd.id];
+      const raw = Number(cmd.value);
+      if (!M.valid(it, raw)) {
+        this.log('error', 'Ignored an invalid menu setting', source);
+        return;
+      }
+      this.state.menu[it.id] = raw;
+      const sec = M.sections.find((x) => x.groups.some((g) => g.items.indexOf(it) >= 0));
+      this.log('out', 'Menu: ' + (sec ? sec.name + ' › ' : '') + it.name + ' → ' + M.display(it, raw), source);
+      this.emit();
+      if (this.state.demo || !this.output) return;
+      const bytes = P.dt1(it.addr, M.encode(it, raw));
+      this.queue = this.queue.then(async () => {
+        await wait(20);
+        this.send(bytes);
+        await wait(300);
+        this.send(P.rq1(it.addr, it.size)); // read back what the switcher actually took
+      });
+    }
+
     execute(cmd, source) {
+      if (cmd && (cmd.type === 'menuRead' || cmd.type === 'menuSet')) return this.menu(cmd, source);
       if (cmd && cmd.type === 'pinpOn') cmd = Object.assign({}, cmd, { current: this.state.pinp[(cmd.n === 2 ? 2 : 1) - 1].on });
       if (cmd && cmd.type === 'dskOn') cmd = Object.assign({}, cmd, { current: this.state.dsk.on });
       if (cmd && cmd.type === 'ftb') {
@@ -220,7 +259,12 @@
         }
         this.onStillInputFixed();
       }
-      if (P.applyDT1(this.state, parsed.addr, parsed.data)) this.emit();
+      let changed = P.applyDT1(this.state, parsed.addr, parsed.data);
+      if (window.V8Menu) {
+        if (!this.state.menu) this.state.menu = {};
+        if (window.V8Menu.readReply(this.state.menu, parsed.addr, parsed.data)) changed = true;
+      }
+      if (changed) this.emit();
     }
   }
 

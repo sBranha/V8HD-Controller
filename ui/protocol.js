@@ -96,7 +96,7 @@
   const COMMAND_TYPES = [
     'pgm', 'pst', 'cut', 'auto', 'transTime', 'transType', 'pinpOn', 'pinpSource',
     'pinpSize', 'pinpPosH', 'pinpPosV', 'pinpShape', 'pinpBorderColor', 'pinpBorderWidth', 'dskOn', 'fade', 'ftb', 'memory', 'label', 'memLabel',
-    'still', 'stillBack', 'stillSettings',
+    'still', 'stillBack', 'stillSettings', 'menuRead', 'menuSet',
   ];
   const FTB_STEPS = 16;
   const FTB_STEP_MS = 50;
@@ -225,7 +225,9 @@
         return take(back, cmd.mode);
       }
       case 'stillSettings':
-        return [];
+      case 'menuRead':
+      case 'menuSet':
+        return []; // handled by the engine (menu.js)
       case 'label':
       case 'memLabel':
         return []; // app-only, nothing sent to the switcher
@@ -326,6 +328,7 @@
       memory: 0,
       labels,
       memLabels: ['', '', '', '', '', '', '', ''],
+      menu: {},
       stills: { channel: 8, mode: 'knob', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1, knobRestore: 1, knobStill: 0 },
     };
   }
@@ -440,6 +443,8 @@
       case 'stillBack': if (cmd.mode === 'knob') return 'Still off, back to program';
         return 'Back to input ' + cmd.returnTo + ' (' + ((state && state.labels[cmd.returnTo - 1]) || 'HDMI ' + cmd.returnTo) + ')';
       case 'stillSettings': return 'Still image settings changed';
+      case 'menuRead': return 'Read menu';
+      case 'menuSet': return 'Menu setting changed';
       case 'label': return 'Rename input ' + cmd.input + ' → ' + cmd.name;
       case 'memLabel': return 'Rename memory ' + cmd.memory + ' → ' + (cmd.name || '(no name)');
     }

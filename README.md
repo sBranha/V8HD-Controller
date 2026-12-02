@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.3.1
+Version 1.4.0
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -9,7 +9,7 @@ Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either
 
 ## Switcher firmware
 
-Version 1.3.1 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
+Version 1.4.0 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
 
 ## Download
 
@@ -71,6 +71,7 @@ The app finds the V-8HD automatically. The bottom of the window shows the addres
 | Still images 1–8 | One tap fades a still stored in the switcher out over everything (uses the OUTPUT FADE knob's still output; no input is taken over, and the knob's normal setting is put back afterwards). Tap another still to switch; **Back to program** fades it away. **Rename…** names them |
 | Memories 1–8 | Recalls the memories saved on the V-8HD; **Rename…** gives them names |
 | Rename inputs | Labels such as "Auditorium" show on every connected computer |
+| Menu | The switcher's own MENU settings in the app: video input/output, transition, PinP, DSK, audio, system, panel lock, preset memory, freeze, auto switching. Values are read from the switcher and changes are sent right away |
 | Demo mode | Try the app without a switcher; commands are shown but not sent |
 
 Keyboard: **1–8** preview · **Shift+1–8** program · **Space** cut · **Enter** auto · **B** fade to black.

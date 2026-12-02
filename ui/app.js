@@ -209,7 +209,7 @@
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
-    if (!$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden) return;
+    if (!$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden || !$('menuPanel').hidden) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const m = /^Digit([1-8])$/.exec(e.code);
     if (m) {
@@ -231,6 +231,160 @@
     $('settingsBtn').hidden = false;
     $('settingsBtn').addEventListener('click', () => app.openSetup());
   }
+
+
+  // ---------- switcher MENU ----------
+  const M = window.V8Menu;
+  let menuSection = null;
+  const menuCtl = {}; // item id -> { item, input, val }
+  let menuDrag = null;
+
+  function openMenu() {
+    $('menuPanel').hidden = false;
+    const nav = $('menuNav');
+    if (!nav.children.length) {
+      M.sections.forEach((sec) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = sec.name;
+        b.dataset.section = sec.id;
+        b.addEventListener('click', () => showMenuSection(sec.id));
+        nav.appendChild(b);
+      });
+    }
+    showMenuSection(menuSection || 'sys');
+    send({ type: 'menuRead', section: 'sys' }); // also gets the firmware version
+  }
+
+  function closeMenu() {
+    $('menuPanel').hidden = true;
+  }
+
+  function showMenuSection(id) {
+    menuSection = id;
+    const sec = M.sections.find((x) => x.id === id);
+    document.querySelectorAll('#menuNav button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.section === id)));
+    const box = $('menuContent');
+    box.innerHTML = '';
+    for (const k in menuCtl) delete menuCtl[k];
+    const h = document.createElement('h3');
+    h.textContent = sec.name;
+    h.style.margin = '6px 0';
+    box.appendChild(h);
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = (sec.note ? sec.note + ' ' : '') + 'Values are read from the switcher; changes are sent right away.';
+    box.appendChild(note);
+    sec.groups.forEach((g, gi) => {
+      let parent = box;
+      if (g.name) {
+        const d = document.createElement('details');
+        d.className = 'menu-group';
+        d.open = gi <= 1 || sec.groups.length <= 3;
+        const sum = document.createElement('summary');
+        sum.textContent = g.name;
+        d.appendChild(sum);
+        box.appendChild(d);
+        parent = d;
+      } else if (g.items.length) {
+        const d = document.createElement('div');
+        d.className = 'menu-group';
+        box.appendChild(d);
+        parent = d;
+      }
+      g.items.forEach((it) => parent.appendChild(menuRow(it)));
+    });
+    send({ type: 'menuRead', section: id });
+    renderMenu();
+  }
+
+  function menuRow(it) {
+    const row = document.createElement('div');
+    row.className = 'menu-row';
+    const label = document.createElement('label');
+    label.textContent = it.name;
+    const inputId = 'm_' + it.id;
+    label.htmlFor = inputId;
+    const ctl = document.createElement('div');
+    ctl.className = 'ctl';
+    const val = document.createElement('span');
+    val.className = 'val';
+    let input = null;
+    if (it.kind === 'enum') {
+      input = document.createElement('select');
+      it.options.forEach((o, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = o;
+        input.appendChild(opt);
+      });
+      input.addEventListener('change', () => setMenu(it, Number(input.value)));
+      ctl.appendChild(input);
+    } else if (it.kind === 'range') {
+      input = document.createElement('input');
+      input.type = 'range';
+      input.min = it.inf ? it.min - 1 : it.min;
+      input.max = it.max;
+      input.step = 1;
+      let timer = null;
+      input.addEventListener('pointerdown', () => (menuDrag = it.id));
+      input.addEventListener('input', () => {
+        val.textContent = M.display(it, Number(input.value));
+        clearTimeout(timer);
+        timer = setTimeout(() => setMenu(it, Number(input.value)), 150);
+      });
+      input.addEventListener('change', () => {
+        menuDrag = null;
+        clearTimeout(timer);
+        setMenu(it, Number(input.value));
+      });
+      ctl.appendChild(input);
+      ctl.appendChild(val);
+    } else {
+      ctl.appendChild(val);
+    }
+    if (input) {
+      input.id = inputId;
+      input.disabled = true;
+    }
+    row.appendChild(label);
+    row.appendChild(ctl);
+    menuCtl[it.id] = { item: it, input, val };
+    return row;
+  }
+
+  function setMenu(it, raw) {
+    const cur = state.menu ? state.menu[it.id] : undefined;
+    if (cur === raw) return;
+    if (it.confirm && !window.confirm(it.confirm)) {
+      renderMenu();
+      return;
+    }
+    send({ type: 'menuSet', id: it.id, value: raw });
+  }
+
+  function renderMenu() {
+    if ($('menuPanel').hidden) return;
+    const values = state.menu || {};
+    const fw = values['020000'];
+    $('menuFw').textContent = fw ? 'Switcher firmware ' + fw : '';
+    for (const id in menuCtl) {
+      const c = menuCtl[id];
+      const raw = values[id];
+      if (c.input) {
+        c.input.disabled = raw == null;
+        if (raw != null && document.activeElement !== c.input && menuDrag !== id) c.input.value = String(raw);
+      }
+      if (c.val && menuDrag !== id) c.val.textContent = M.display(c.item, raw);
+    }
+  }
+
+  $('menuBtn').addEventListener('click', openMenu);
+  $('menuClose').addEventListener('click', closeMenu);
+  $('menuRefresh').addEventListener('click', () => menuSection && send({ type: 'menuRead', section: menuSection }));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('menuPanel').hidden) closeMenu();
+  });
 
   // ---------- render ----------
   function render() {
@@ -317,6 +471,7 @@
     }
     $('demoBtn').textContent = 'Demo mode: ' + (s.demo ? 'On' : 'Off');
     $('demoBtn').setAttribute('aria-pressed', String(s.demo));
+    renderMenu();
   }
 
   function setSlider(id, value, label) {

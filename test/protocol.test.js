@@ -203,3 +203,40 @@ test('PinP and DSK on/off press the switcher panel buttons, only when needed', (
   assert.deepStrictEqual(P.buildCommand({ type: 'pinpOn', n: 1, on: true, current: true }), []);
   assert.strictEqual(P.hex(P.buildCommand({ type: 'dskOn', on: true, current: false })[0].bytes), P.hex(P.dt1([0x0b, 0x00, 0x24], [1])));
 });
+
+const M = require('../ui/menu.js');
+
+test('menu: every item has a unique address and sane range', () => {
+  const seen = new Set();
+  M.sections.forEach((s) => s.groups.forEach((g) => g.items.forEach((it) => {
+    assert.ok(!seen.has(it.id), 'duplicate ' + it.id);
+    seen.add(it.id);
+    assert.ok(it.addr.every((b) => b >= 0 && b <= 0x7f));
+    if (it.kind === 'enum') assert.ok(it.options.length >= 2, it.name);
+    if (it.kind === 'range') assert.ok(it.min < it.max, it.name);
+  })));
+  assert.ok(seen.size > 400);
+});
+
+test('menu: encodings match the V-8HD manual examples', () => {
+  const level = M.byId['011100'];
+  assert.deepStrictEqual(M.encode(level, -800), [0x7f, 0x79, 0x60]); // -80.0 dB
+  assert.deepStrictEqual(M.encode(level, 100), [0x00, 0x00, 0x64]); // +10.0 dB
+  assert.deepStrictEqual(M.encode(level, -801), [0x7e, 0x00, 0x00]); // -INF
+  assert.strictEqual(M.display(level, M.decode(level, [0x7e, 0, 0])), '-INF dB');
+  const bright = M.byId['000003'];
+  assert.deepStrictEqual(M.encode(bright, -32), [0x60]);
+  assert.deepStrictEqual(M.encode(M.byId['000d04'], -1000), [0x78, 0x18]); // PinP pos -100.0%
+  assert.strictEqual(M.display(M.byId['02011a'], 0), 'Off'); // Auto off
+});
+
+test('menu: replies fill in values; invalid values are rejected', () => {
+  const values = {};
+  M.readReply(values, [0x02, 0x00, 0x00], [3, 1, 1]);
+  assert.strictEqual(values['020000'], '3.1.1');
+  M.readReply(values, [0x02, 0x01, 0x1a], [1]);
+  assert.strictEqual(values['02011a'], 1);
+  assert.strictEqual(M.valid(M.byId['02011a'], 2), false);
+  assert.strictEqual(M.valid(M.byId['020000'], 1), false); // read-only
+  assert.strictEqual(M.valid(M.byId['011100'], -801), true); // -INF allowed
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-01)
+
+- New Menu button: the switcher's MENU settings (about 490 of them, from the firmware 3.x reference) in the app, on the booth computer, remote computers and phones. Opening a section reads the current values; changes are sent straight to the switcher and read back
+- Settings that change every output's video (HDCP, frame rate, system format) ask before changing
+
 ## 1.3.1 (2026-12-01)
 
 - Fix: PinP border list matches firmware 3.x (Custom added), so Soft edge gives a soft edge again

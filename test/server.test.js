@@ -133,3 +133,9 @@ test('video stream needs the PIN too', async () => {
     assert.strictEqual((await request(port, 'GET', '/api/video')).status, 401);
   });
 });
+
+test('menu.js is served to remotes', async () => {
+  await withServer({}, async (port) => {
+    assert.strictEqual((await request(port, 'GET', '/menu.js')).status, 200);
+  });
+});

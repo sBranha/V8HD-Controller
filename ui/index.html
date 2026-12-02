@@ -27,6 +27,7 @@
       <div class="pill" id="statusPill"><span class="dot"></span><span id="statusText">Not connected</span></div>
       <button class="btn host-only" id="testBtn" type="button" hidden>Test connection</button>
       <button class="btn host-only" id="demoBtn" type="button" hidden aria-pressed="false">Demo mode: Off</button>
+      <button class="btn" id="menuBtn" type="button">Menu</button>
       <button class="btn icon" id="settingsBtn" type="button" aria-label="Settings" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -158,7 +159,25 @@
   </form>
 </div>
 
+<div class="menu-overlay" id="menuPanel" hidden>
+  <div class="menu-shell" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <div class="menu-top">
+      <h2 id="menuTitle">Switcher menu</h2>
+      <span class="hint" id="menuFw"></span>
+      <div class="menu-top-actions">
+        <button class="btn" id="menuRefresh" type="button">Read again</button>
+        <button class="btn primary" id="menuClose" type="button">Done</button>
+      </div>
+    </div>
+    <div class="menu-body">
+      <nav class="menu-nav" id="menuNav" aria-label="Menu sections"></nav>
+      <section class="menu-content" id="menuContent"></section>
+    </div>
+  </div>
+</div>
+
 <script src="protocol.js"></script>
+<script src="menu.js"></script>
 <script src="engine.js"></script>
 <script src="video.js"></script>
 <script src="app.js"></script>
