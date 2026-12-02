@@ -87,9 +87,6 @@
   $('stillBackBtn').addEventListener('click', () => send({ type: 'stillBack' }));
   $('stillSetBtn').addEventListener('click', () => {
     const st = state.stills;
-    $('stillChannel').innerHTML = state.labels.map((l, i) => '<option value="' + (i + 1) + '">Input ' + (i + 1) + ' · ' + escapeHtml(l) + '</option>').join('');
-    $('stillChannel').value = String(st.channel);
-    $('stillMode').value = st.mode;
     const grid = $('stillNames');
     grid.innerHTML = '';
     for (let i = 0; i < 8; i++) {
@@ -102,15 +99,13 @@
       grid.appendChild(l);
     }
     $('stillDialog').hidden = false;
-    $('stillChannel').focus();
+    grid.querySelector('input').focus();
   });
   $('stillCancel').addEventListener('click', () => ($('stillDialog').hidden = true));
   $('stillForm').addEventListener('submit', (e) => {
     e.preventDefault();
     send({
       type: 'stillSettings',
-      channel: Number($('stillChannel').value),
-      mode: $('stillMode').value,
       labels: Array.from($('stillNames').querySelectorAll('input')).map((i) => i.value),
     });
     $('stillDialog').hidden = true;
@@ -291,7 +286,7 @@
       if (knob) {
         $('stillBackBtn').disabled = !onAir;
         $('stillBackBtn').textContent = 'Back to program';
-        $('stillNote').textContent = 'Fades over everything with the OUTPUT FADE knob';
+        $('stillNote').textContent = onAir ? 'Tap another still to switch, or Back to program' : 'Tap a still to fade it out over everything';
       } else {
         $('stillBackBtn').disabled = s.pgm !== st.channel;
         $('stillBackBtn').textContent = 'Back to ' + (st.returnTo && st.returnTo !== st.channel ? s.labels[st.returnTo - 1] : 'cameras');

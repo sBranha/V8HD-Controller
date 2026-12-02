@@ -186,3 +186,10 @@ test('still over everything: set knob right to STILL n, turn it, then restore', 
   assert.strictEqual(s.stills.knobRestore, 4);
   assert.strictEqual(s.stills.knobStill, 3);
 });
+
+test('switching stills while one is showing only swaps the image', () => {
+  const m = P.buildCommand({ type: 'still', still: 5, mode: 'knob', showing: true });
+  assert.strictEqual(m.length, 1);
+  assert.strictEqual(P.hex(m[0].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [9])));
+  assert.strictEqual(P.initialState().stills.mode, 'knob');
+});

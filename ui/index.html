@@ -100,7 +100,7 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Still images</h2><button class="link-btn" id="stillSetBtn" type="button">Settings…</button></div>
+        <div class="card-head"><h2>Still images</h2><button class="link-btn" id="stillSetBtn" type="button">Rename…</button></div>
         <div class="mem-grid" id="stillGrid"></div>
         <button class="btn" id="stillBackBtn" type="button">Back to cameras</button>
         <p class="hint" id="stillNote"></p>
@@ -148,13 +148,8 @@
 
 <div class="overlay" id="stillDialog" hidden>
   <form class="dialog" id="stillForm">
-    <h2>Still image settings</h2>
-    <p><b>Over everything</b> fades the still over the program output using the OUTPUT FADE knob's right side (no input is used; the knob's normal setting is put back afterwards).<br><b>Through an input</b> assigns the still to one input button and switches that input to air. Pick an input with <b>no camera</b> on it.</p>
-    <div class="form-row">
-      <label class="field">Input used for stills<select id="stillChannel"></select></label>
-      <label class="field">How it goes on air<select id="stillMode"><option value="knob">Over everything (OUTPUT FADE knob)</option><option value="auto">Through an input: fade</option><option value="cut">Through an input: cut</option></select></label>
-    </div>
-    <p class="hint">Names for the still images stored in the switcher:</p>
+    <h2>Name still images</h2>
+    <p>Names for the still images stored in the switcher. They show on every connected computer and phone. Leave a box empty for no name.</p>
     <div class="rename-grid" id="stillNames"></div>
     <div class="dialog-actions">
       <button class="btn" type="button" id="stillCancel">Cancel</button>

@@ -183,6 +183,8 @@
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
       case 'still': {
         if (cmd.mode === 'knob') {
+          // Already showing a still: just swap which still the knob outputs
+          if (cmd.showing) return [{ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [4 + clamp(cmd.still, 1, 8)]) }];
           // Set the knob's right side to STILL n OUTPUT, then turn it right smoothly
           const msgs = [
             { bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [4 + clamp(cmd.still, 1, 8)]) },
@@ -312,7 +314,7 @@
       memory: 0,
       labels,
       memLabels: ['', '', '', '', '', '', '', ''],
-      stills: { channel: 8, mode: 'auto', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1, knobRestore: 1, knobStill: 0 },
+      stills: { channel: 8, mode: 'knob', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1, knobRestore: 1, knobStill: 0 },
     };
   }
 

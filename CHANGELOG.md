@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 (2026-12-01)
+
+- Still images always go out over everything: no input is taken over and no setup is needed
+- Tapping a different still while one is showing switches straight to it
+- Still settings box is now just for names
+
 ## 1.2.1 (2026-12-01)
 
 - Still images can now go on air "over everything" using the OUTPUT FADE knob's STILL OUTPUT setting, without taking over an input (choose in Still images → Settings…)

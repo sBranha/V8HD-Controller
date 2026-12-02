@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.2.1
+Version 1.2.2
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -64,7 +64,7 @@ The app finds the V-8HD automatically. The bottom of the window shows the addres
 | DSK | Downstream key on/off |
 | Fade to black | One tap fades the program output to black over about a second; tap again to fade back up (uses the OUTPUT FADE knob's left side, which is fade to black at the factory setting) |
 | Output fade | Same as the OUTPUT FADE knob (left and right functions as set on the switcher) |
-| Still images 1–8 | One tap puts a still stored in the switcher on air. Settings… chooses how: **over everything** with the OUTPUT FADE knob (no input used, knob setting restored afterwards), or **through a spare input** (fade or cut). **Back to …** returns |
+| Still images 1–8 | One tap fades a still stored in the switcher out over everything (uses the OUTPUT FADE knob's still output; no input is taken over, and the knob's normal setting is put back afterwards). Tap another still to switch; **Back to program** fades it away. **Rename…** names them |
 | Memories 1–8 | Recalls the memories saved on the V-8HD; **Rename…** gives them names |
 | Rename inputs | Labels such as "Auditorium" show on every connected computer |
 | Demo mode | Try the app without a switcher; commands are shown but not sent |

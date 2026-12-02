@@ -15,7 +15,8 @@
       this.state = P.initialState();
       if (opts.labels && opts.labels.length === 8) this.state.labels = opts.labels.slice();
       if (opts.memLabels && opts.memLabels.length === 8) this.state.memLabels = opts.memLabels.slice();
-      if (opts.stills) Object.assign(this.state.stills, opts.stills, { assigned: 0, showing: 0 });
+      // Stills always go out over everything now (no input is taken over)
+      if (opts.stills) Object.assign(this.state.stills, opts.stills, { assigned: 0, showing: 0, mode: 'knob' });
       this.access = null;
       this.output = null;
       this.input = null;
@@ -122,7 +123,8 @@
       if (cmd && cmd.type === 'ftb') cmd = Object.assign({}, cmd, { from: this.state.fade });
       if (cmd && (cmd.type === 'still' || cmd.type === 'stillBack')) {
         const st = this.state.stills;
-        cmd = Object.assign({}, cmd, { channel: st.channel, mode: st.mode, returnTo: st.returnTo, restore: st.knobRestore });
+        const showing = st.mode === 'knob' && this.state.fade > 0 && st.knobStill > 0;
+        cmd = Object.assign({}, cmd, { channel: st.channel, mode: st.mode, returnTo: st.returnTo, restore: st.knobRestore, showing });
         if (cmd.type === 'stillBack' && st.mode !== 'knob' && cmd.returnTo === st.channel) {
           this.log('error', 'No camera to go back to yet.', source);
           return;
