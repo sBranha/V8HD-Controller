@@ -107,3 +107,17 @@ select { background: var(--raised); border: 1px solid var(--line2); border-radiu
 .note { font-size: 13px; color: var(--muted); }
 .note code { color: var(--text); }
 .setup .error { color: #ff9b9b; margin: 0; }
+
+/* live view */
+.video-card summary { cursor: pointer; list-style: none; }
+.video-card summary::-webkit-details-marker { display: none; }
+.video-card summary h2::before { content: '▸ '; }
+.video-card[open] summary h2::before { content: '▾ '; }
+.video-card summary h2 .hint { text-transform: none; letter-spacing: 0; }
+.video-tools { display: flex; flex-wrap: wrap; gap: 12px; }
+.video-tools .field { flex: 1 1 200px; }
+.video-tools select { max-width: none; width: 100%; }
+.video-box { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; }
+.video-box video, .video-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.video-full { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.55); border-color: rgba(255,255,255,.25); }
+.video-box:fullscreen { border-radius: 0; aspect-ratio: auto; }

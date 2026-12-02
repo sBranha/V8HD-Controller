@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.0.1
+Version 1.1.0
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -68,6 +68,15 @@ The app finds the V-8HD automatically. The bottom of the window shows the addres
 | Demo mode | Try the app without a switcher; commands are shown but not sent |
 
 Keyboard: **1–8** preview · **Shift+1–8** program · **Space** cut · **Enter** auto.
+
+## Optional: live view
+
+If the booth computer has an **HDMI-to-USB capture device** connected to a spare V-8HD output (set that output to Program or Multi-view on the switcher), the app can show the picture:
+
+1. On the booth computer, open **Live view (optional)** and pick the capture device as the **Video source**. On a Mac, allow camera access when asked.
+2. Remote computers and phones then show the picture automatically. Quality for them can be Low (5 fps), Normal (10 fps) or Smooth (15 fps).
+
+Without a capture device, leave the source on **Off**. The section stays collapsed on the booth computer and never appears on remotes.
 
 ## Troubleshooting
 

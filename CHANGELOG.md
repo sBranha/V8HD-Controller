@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 (2026-12-01)
+
+- Optional live view: show the picture from an HDMI-to-USB capture device on the booth computer and stream it to remote computers and phones (off unless a source is chosen)
+
 ## 1.0.1 (2026-12-01)
 
 - New Android app (remote): finds the booth computer on the Wi-Fi, remembers it, keeps the screen on while open

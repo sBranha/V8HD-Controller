@@ -24,6 +24,8 @@ const TYPES = {
 function createServer(opts) {
   const uiDir = path.resolve(opts.uiDir);
   const clients = new Set();
+  const videoClients = new Set();
+  let lastFrame = null;
   let lastState = null;
   const recentLog = [];
   const failedPins = new Map(); // ip -> { count, until }
@@ -86,6 +88,25 @@ function createServer(opts) {
       return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN' });
     }
 
+    if (req.method === 'GET' && p === '/api/video') {
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      res.writeHead(200, {
+        'Content-Type': 'multipart/x-mixed-replace; boundary=frame',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        Pragma: 'no-cache',
+        Connection: 'close',
+      });
+      res.flushHeaders();
+      videoClients.add(res);
+      if (lastFrame) writeFrame(res, lastFrame);
+      viewersChanged();
+      req.on('close', () => {
+        videoClients.delete(res);
+        viewersChanged();
+      });
+      return;
+    }
+
     if (req.method === 'GET' && p === '/api/events') {
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
       res.writeHead(200, {
@@ -140,6 +161,18 @@ function createServer(opts) {
     send(res, 404, { error: 'not found' });
   });
 
+  function writeFrame(res, buf) {
+    // Skip frames for slow viewers instead of letting memory build up
+    if (res.writableLength > 1024 * 1024) return;
+    res.write('--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' + buf.length + '\r\n\r\n');
+    res.write(buf);
+    res.write('\r\n');
+  }
+
+  function viewersChanged() {
+    if (opts.onViewers) opts.onViewers(videoClients.size);
+  }
+
   function broadcast(event, data) {
     const msg = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
     clients.forEach((res) => res.write(msg));
@@ -167,9 +200,21 @@ function createServer(opts) {
     clientCount() {
       return clients.size;
     },
+    pushFrame(buf) {
+      lastFrame = buf;
+      videoClients.forEach((res) => writeFrame(res, buf));
+    },
+    clearFrame() {
+      lastFrame = null;
+    },
+    viewerCount() {
+      return videoClients.size;
+    },
     close() {
       clients.forEach((res) => res.end());
       clients.clear();
+      videoClients.forEach((res) => res.end());
+      videoClients.clear();
       return new Promise((r) => server.close(() => r()));
     },
   };

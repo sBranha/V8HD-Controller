@@ -103,6 +103,12 @@
   slider('fade', (v) => send({ type: 'fade', value: v }), fadeLabel);
   $('fadeReset').addEventListener('click', () => send({ type: 'fade', value: 0 }));
   $('clearLog').addEventListener('click', () => ($('log').innerHTML = ''));
+  $('videoFull').addEventListener('click', () => {
+    const box = $('videoBox');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
+    else if (box.webkitRequestFullscreen) box.webkitRequestFullscreen();
+  });
 
   function fadeLabel(v) {
     $('fadeLabel').textContent = v === 0 ? 'Normal' : (v < 0 ? 'Left ' : 'Right ') + Math.round((Math.abs(v) / 63) * 100) + '%';
@@ -245,13 +251,20 @@
   async function startHost() {
     const info = app && app.getHostInfo ? await app.getHostInfo() : null;
     document.querySelectorAll('.host-only').forEach((el) => (el.hidden = false));
+    let engineState = null;
+    let videoStatus = { available: false };
+    const publish = () => {
+      if (!engineState) return;
+      state = Object.assign({}, engineState, { video: { available: videoStatus.available, fps: videoStatus.fps } });
+      render();
+      if (app && app.pushState) app.pushState(state);
+    };
     const engine = new window.V8Engine({
       labels: info && info.labels,
       deviceName: info && info.deviceName,
       onState: (s) => {
-        state = s;
-        render();
-        if (app && app.pushState) app.pushState(s);
+        engineState = s;
+        publish();
       },
       onLog: (e) => {
         addLog(e);
@@ -272,6 +285,56 @@
     $('devicePick').addEventListener('change', (e) => {
       engine.selectDevice(e.target.value);
       if (app && app.saveDevice) app.saveDevice(e.target.value);
+    });
+
+    // ---- optional live view from an HDMI capture device ----
+    const capture = new window.V8Video({
+      videoEl: $('videoLocal'),
+      prefs: info && info.video,
+      pushFrame: (bytes) => app && app.pushFrame && app.pushFrame(bytes),
+      onVideoOff: () => app && app.videoOff && app.videoOff(),
+      onStatus: (v) => {
+        videoStatus = v;
+        $('videoBox').hidden = !v.available;
+        $('videoLocal').hidden = !v.available;
+        $('videoOptional').hidden = v.available;
+        $('videoInfo').textContent = v.available
+          ? v.label + (v.viewers ? ' · ' + v.viewers + ' watching remotely' : '')
+          : v.error || '';
+        if (v.available) $('videoCard').open = true;
+        publish();
+      },
+    });
+    $('videoCard').hidden = false;
+    $('videoTools').hidden = false;
+    $('videoHelp').hidden = false;
+    if (info && info.video) $('videoQuality').value = info.video.fps + ',' + info.video.width;
+    if ($('videoQuality').selectedIndex < 0) $('videoQuality').value = '10,640';
+    const fillSources = async () => {
+      const list = await capture.listDevices();
+      const current = capture.prefs.deviceId;
+      $('videoSource').innerHTML =
+        '<option value="">Off</option>' +
+        list.map((d) => '<option value="' + escapeHtml(d.deviceId) + '"' + (d.deviceId === current && capture.stream ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>').join('');
+      if (capture.error) $('videoInfo').textContent = capture.error;
+    };
+    $('videoSource').innerHTML = '<option value="">Off</option>';
+    $('videoCard').addEventListener('toggle', () => {
+      if ($('videoCard').open) fillSources();
+    });
+    $('videoSource').addEventListener('change', async (e) => {
+      await capture.start(e.target.value);
+      if (app && app.saveVideoPrefs) app.saveVideoPrefs(capture.prefs);
+    });
+    $('videoQuality').addEventListener('change', (e) => {
+      const [fps, width] = e.target.value.split(',').map(Number);
+      capture.setQuality(fps, width);
+      if (app && app.saveVideoPrefs) app.saveVideoPrefs(capture.prefs);
+    });
+    if (app && app.onViewers) app.onViewers((n) => capture.setViewers(n));
+    capture.setViewers((info && info.viewers) || 0);
+    capture.autoStart().then(() => {
+      if (capture.stream) fillSources();
     });
 
     await engine.init();
@@ -344,10 +407,12 @@
       source.addEventListener('open', () => {
         hostPill(true, info.name);
         banner('');
+        if (videoOn) restartImg();
       });
       source.addEventListener('state', (e) => {
         state = JSON.parse(e.data);
         render();
+        remoteVideo(state.video && state.video.available);
         if (!state.switcher.connected && !state.demo) banner('The booth computer is running, but the V-8HD isn’t connected to it. Check the USB cable and that the switcher is on.');
         else banner('');
       });
@@ -357,6 +422,33 @@
         banner('Lost connection to the booth computer. Reconnecting…');
       });
     }
+
+    // ---- live view (only when the booth computer has a capture device running) ----
+    let videoOn = false;
+    let firstVideo = true;
+    const img = $('videoRemote');
+    const restartImg = () => {
+      img.src = '/api/video?' + (pin ? 'pin=' + encodeURIComponent(pin) + '&' : '') + 't=' + Date.now();
+    };
+    function remoteVideo(available) {
+      $('videoCard').hidden = !available;
+      if (available && firstVideo) {
+        $('videoCard').open = true;
+        firstVideo = false;
+      }
+      const want = available && $('videoCard').open;
+      $('videoBox').hidden = !want;
+      img.hidden = !want;
+      $('videoOptional').hidden = true;
+      $('videoInfo').textContent = available && state.video.fps ? state.video.fps + ' fps' : '';
+      if (want && !videoOn) restartImg();
+      if (!want && videoOn) img.removeAttribute('src');
+      videoOn = want;
+    }
+    $('videoCard').addEventListener('toggle', () => remoteVideo(!!(state.video && state.video.available)));
+    img.addEventListener('error', () => {
+      if (videoOn) setTimeout(() => videoOn && restartImg(), 3000);
+    });
 
     function askPin(wrong) {
       $('pinError').hidden = !wrong;

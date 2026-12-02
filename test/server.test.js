@@ -102,3 +102,34 @@ test('discovery: remote finds host', async () => {
   assert.strictEqual(found.name, 'Tech Booth');
   assert.strictEqual(found.port, 8723);
 });
+
+test('video stream sends JPEG frames to viewers', async () => {
+  const counts = [];
+  await withServer({ onViewers: (n) => counts.push(n) }, async (port, srv) => {
+    const frame = Buffer.from([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
+    const got = await new Promise((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/api/video' }, (res) => {
+        assert.match(res.headers['content-type'], /multipart\/x-mixed-replace; boundary=frame/);
+        let data = Buffer.alloc(0);
+        res.on('data', (c) => {
+          data = Buffer.concat([data, c]);
+          if (data.includes(frame)) {
+            req.destroy();
+            resolve(data.toString('latin1'));
+          }
+        });
+        setTimeout(() => srv.pushFrame(frame), 50);
+      });
+      req.on('error', reject);
+    });
+    assert.match(got, /--frame\r\nContent-Type: image\/jpeg\r\nContent-Length: 7\r\n\r\n/);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepStrictEqual(counts, [1, 0]);
+  });
+});
+
+test('video stream needs the PIN too', async () => {
+  await withServer({ getPin: () => '4321' }, async (port) => {
+    assert.strictEqual((await request(port, 'GET', '/api/video')).status, 401);
+  });
+});

@@ -6,7 +6,7 @@
  *            shares control with other computers on the network.
  *   remote - this computer controls a host over the network.
  */
-const { app, BrowserWindow, ipcMain, session, dialog, powerSaveBlocker, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog, powerSaveBlocker, shell, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -41,6 +41,7 @@ function loadSettings() {
     deviceName: '',
     demo: false,
     lastRemote: null,
+    video: { deviceId: '', label: '', fps: 10, width: 640 },
   };
   try {
     return Object.assign(defaults, JSON.parse(fs.readFileSync(settingsFile(), 'utf8')));
@@ -122,6 +123,9 @@ async function startHost() {
     getPin: () => settings.pin,
     onCommand: (cmd, ip) => {
       if (win && !win.isDestroyed()) win.webContents.send('host:cmd', cmd, ip);
+    },
+    onViewers: (count) => {
+      if (win && !win.isDestroyed()) win.webContents.send('host:viewers', count);
     },
   });
   for (let i = 0; i < 6; i++) {
@@ -273,7 +277,30 @@ ipcMain.handle('host:info', (e) => {
     port: activePort,
     addresses: discovery.localAddresses(),
     pinSet: !!settings.pin,
+    video: settings.video,
+    viewers: server ? server.viewerCount() : 0,
   };
+});
+
+ipcMain.on('host:frame', (e, data) => {
+  if (!fromFile(e) || !server || !data) return;
+  server.pushFrame(Buffer.from(data));
+});
+
+ipcMain.on('host:videoOff', (e) => {
+  if (!fromFile(e) || !server) return;
+  server.clearFrame();
+});
+
+ipcMain.on('host:videoPrefs', (e, v) => {
+  if (!fromFile(e) || !v) return;
+  settings.video = {
+    deviceId: String(v.deviceId || '').slice(0, 200),
+    label: String(v.label || '').slice(0, 200),
+    fps: [5, 10, 15].includes(Number(v.fps)) ? Number(v.fps) : 10,
+    width: [640, 960, 1280].includes(Number(v.width)) ? Number(v.width) : 640,
+  };
+  saveSettings();
 });
 
 ipcMain.on('host:state', (e, state) => {
@@ -317,12 +344,26 @@ if (!app.requestSingleInstanceLock()) {
     settings = loadSettings();
 
     const isLocalFile = (url) => typeof url === 'string' && url.startsWith('file:');
-    session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-      const ok = (permission === 'midi' || permission === 'midiSysex') && isLocalFile(details.requestingUrl || wc.getURL());
-      cb(ok);
+    session.defaultSession.setPermissionRequestHandler(async (wc, permission, cb, details) => {
+      const local = isLocalFile(details.requestingUrl || wc.getURL());
+      if (permission === 'midi' || permission === 'midiSysex') return cb(local);
+      if (permission === 'media') {
+        // Video capture only (no microphone), only for the host's own page
+        const types = details.mediaTypes || [];
+        if (!local || types.includes('audio')) return cb(false);
+        if (process.platform === 'darwin') {
+          try {
+            return cb(await systemPreferences.askForMediaAccess('camera'));
+          } catch (e) {
+            return cb(false);
+          }
+        }
+        return cb(true);
+      }
+      cb(false);
     });
     session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => {
-      if (permission !== 'midi' && permission !== 'midiSysex') return false;
+      if (permission !== 'midi' && permission !== 'midiSysex' && permission !== 'media') return false;
       const url = (details && details.requestingUrl) || (wc && wc.getURL()) || origin || '';
       return isLocalFile(url) || origin === 'file://';
     });

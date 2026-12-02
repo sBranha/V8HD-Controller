@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'">
 <title>V-8HD Controller</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -37,6 +37,33 @@
 
   <main class="main">
     <section class="left">
+      <details class="card video-card" id="videoCard" hidden>
+        <summary class="card-head">
+          <h2>Live view <span class="hint" id="videoOptional">(optional)</span></h2>
+          <span class="hint" id="videoInfo"></span>
+        </summary>
+        <div class="video-tools host-only" id="videoTools" hidden>
+          <label class="field">Video source
+            <select id="videoSource"></select>
+          </label>
+          <label class="field">Quality for other computers
+            <select id="videoQuality">
+              <option value="5,640">Low (5 fps)</option>
+              <option value="10,640">Normal (10 fps)</option>
+              <option value="15,960">Smooth (15 fps, sharper)</option>
+            </select>
+          </label>
+        </div>
+        <p class="note host-only" id="videoHelp" hidden>Needs an HDMI-to-USB capture device plugged into this computer and into a spare V-8HD output (set that output to Program or Multi-view on the switcher). Leave the source on “Off” if you don’t have one.</p>
+        <div class="video-box" id="videoBox" hidden>
+          <video id="videoLocal" autoplay muted playsinline hidden></video>
+          <img id="videoRemote" alt="Live picture from the switcher" hidden>
+          <button class="btn icon video-full" id="videoFull" type="button" aria-label="Full screen">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          </button>
+        </div>
+      </details>
+
       <div class="card">
         <div class="card-head"><h2>Program</h2><span class="hint">On air</span></div>
         <div class="bus" id="pgmRow"></div>
@@ -113,6 +140,7 @@
 
 <script src="protocol.js"></script>
 <script src="engine.js"></script>
+<script src="video.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

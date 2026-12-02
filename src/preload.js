@@ -22,6 +22,10 @@ if (isLocal) {
     pushLog: (entry) => ipcRenderer.send('host:log', entry),
     saveDevice: (name) => ipcRenderer.send('host:device', name),
     onRemoteCmd: (cb) => ipcRenderer.on('host:cmd', (e, cmd, ip) => cb(cmd, ip)),
+    pushFrame: (bytes) => ipcRenderer.send('host:frame', bytes),
+    videoOff: () => ipcRenderer.send('host:videoOff'),
+    saveVideoPrefs: (v) => ipcRenderer.send('host:videoPrefs', v),
+    onViewers: (cb) => ipcRenderer.on('host:viewers', (e, n) => cb(n)),
   });
 }
 
