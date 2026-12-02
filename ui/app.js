@@ -367,6 +367,8 @@
       labels: info && info.labels,
       memLabels: info && info.memLabels,
       stills: info && info.stills,
+      fixStillInput: !!(info && info.fixStillInput),
+      onStillInputFixed: () => app && app.stillInputFixed && app.stillInputFixed(),
       deviceName: info && info.deviceName,
       onState: (s) => {
         engineState = s;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3 (2026-12-01)
+
+- Fix: if version 1.2.0 left a still assigned to input 8, the app sets input 8 back to HDMI once when it connects
+
 ## 1.2.2 (2026-12-01)
 
 - Still images always go out over everything: no input is taken over and no setup is needed

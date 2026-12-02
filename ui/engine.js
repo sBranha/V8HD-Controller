@@ -21,6 +21,9 @@
       this.output = null;
       this.input = null;
       this.preferredName = opts.deviceName || '';
+      // One-time fix: version 1.2.0 assigned stills to an input; put that input back to HDMI
+      this.fixStillInput = opts.fixStillInput ? (opts.stills && opts.stills.channel) || 8 : 0;
+      this.onStillInputFixed = opts.onStillInputFixed || function () {};
       this.devices = [];
       this.waitingForReply = null;
       this.pollTimer = null;
@@ -200,6 +203,16 @@
         clearTimeout(this.waitingForReply);
         this.waitingForReply = null;
         this.log('in', '✓ V-8HD responded');
+      }
+      const ch = this.fixStillInput;
+      if (ch && parsed.addr[0] === 0x00 && parsed.addr[1] === ch - 1 && parsed.addr[2] === 0x00) {
+        this.fixStillInput = 0;
+        const v = parsed.data[0];
+        if (v >= 1 && v <= 8 && !this.state.demo) {
+          this.send(P.dt1([0x00, ch - 1, 0x00], [0]));
+          this.log('info', 'Input ' + ch + ' was showing still ' + v + '. Set it back to its HDMI input.');
+        }
+        this.onStillInputFixed();
       }
       if (P.applyDT1(this.state, parsed.addr, parsed.data)) this.emit();
     }

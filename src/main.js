@@ -276,6 +276,7 @@ ipcMain.handle('host:info', (e) => {
     labels: settings.labels,
     memLabels: settings.memLabels,
     stills: settings.stills,
+    fixStillInput: !settings.stillInputFixed,
     deviceName: settings.deviceName,
     demo: settings.demo,
     port: activePort,
@@ -289,6 +290,12 @@ ipcMain.handle('host:info', (e) => {
 ipcMain.on('host:frame', (e, data) => {
   if (!fromFile(e) || !server || !data) return;
   server.pushFrame(Buffer.from(data));
+});
+
+ipcMain.on('host:stillInputFixed', (e) => {
+  if (!fromFile(e)) return;
+  settings.stillInputFixed = true;
+  saveSettings();
 });
 
 ipcMain.on('host:videoOff', (e) => {

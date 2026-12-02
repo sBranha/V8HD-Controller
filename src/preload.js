@@ -25,6 +25,7 @@ if (isLocal) {
     pushFrame: (bytes) => ipcRenderer.send('host:frame', bytes),
     videoOff: () => ipcRenderer.send('host:videoOff'),
     saveVideoPrefs: (v) => ipcRenderer.send('host:videoPrefs', v),
+    stillInputFixed: () => ipcRenderer.send('host:stillInputFixed'),
     onViewers: (cb) => ipcRenderer.on('host:viewers', (e, n) => cb(n)),
   });
 }
