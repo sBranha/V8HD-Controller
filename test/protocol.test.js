@@ -168,3 +168,21 @@ test('still settings are app-only and polled assign is read', () => {
   P.applyDT1(s, m.addr, m.data);
   assert.strictEqual(s.stills.assigned, 4);
 });
+
+test('still over everything: set knob right to STILL n, turn it, then restore', () => {
+  const on = P.buildCommand({ type: 'still', still: 2, mode: 'knob' });
+  assert.strictEqual(P.hex(on[0].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [6])));
+  assert.strictEqual(P.hex(on[on.length - 1].bytes), 'B0 23 3F');
+  const off = P.buildCommand({ type: 'stillBack', mode: 'knob', restore: 1 });
+  assert.strictEqual(P.hex(off[off.length - 1].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [1])));
+  assert.ok(off.some((m) => P.hex(m.bytes) === 'B0 23 00'));
+  const s = P.initialState();
+  P.applyCommand(s, { type: 'stillSettings', mode: 'knob' });
+  const r = P.parseDT1(P.dt1([0x02, 0x01, 0x08], [4]));
+  P.applyDT1(s, r.addr, r.data);
+  assert.strictEqual(s.stills.knobRestore, 4);
+  const r2 = P.parseDT1(P.dt1([0x02, 0x01, 0x08], [7]));
+  P.applyDT1(s, r2.addr, r2.data);
+  assert.strictEqual(s.stills.knobRestore, 4);
+  assert.strictEqual(s.stills.knobStill, 3);
+});

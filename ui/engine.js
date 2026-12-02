@@ -122,8 +122,8 @@
       if (cmd && cmd.type === 'ftb') cmd = Object.assign({}, cmd, { from: this.state.fade });
       if (cmd && (cmd.type === 'still' || cmd.type === 'stillBack')) {
         const st = this.state.stills;
-        cmd = Object.assign({}, cmd, { channel: st.channel, mode: st.mode, returnTo: st.returnTo });
-        if (cmd.type === 'stillBack' && cmd.returnTo === st.channel) {
+        cmd = Object.assign({}, cmd, { channel: st.channel, mode: st.mode, returnTo: st.returnTo, restore: st.knobRestore });
+        if (cmd.type === 'stillBack' && st.mode !== 'knob' && cmd.returnTo === st.channel) {
           this.log('error', 'No camera to go back to yet.', source);
           return;
         }

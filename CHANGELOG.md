@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-01)
+
+- Still images can now go on air "over everything" using the OUTPUT FADE knob's STILL OUTPUT setting, without taking over an input (choose in Still images → Settings…)
+
 ## 1.2.0 (2026-12-01)
 
 - Still images: one tap puts still 1–8 on air through a spare input (fade or cut), with Back to camera; names for stills

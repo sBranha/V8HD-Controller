@@ -322,7 +322,7 @@ ipcMain.on('host:state', (e, state) => {
   if (state.stills) {
     const keep = {
       channel: Number(state.stills.channel) || 8,
-      mode: state.stills.mode === 'cut' ? 'cut' : 'auto',
+      mode: ['cut', 'knob'].includes(state.stills.mode) ? state.stills.mode : 'auto',
       labels: (state.stills.labels || []).slice(0, 8).map((x) => String(x).slice(0, 16)),
       returnTo: Number(state.stills.returnTo) || 1,
     };

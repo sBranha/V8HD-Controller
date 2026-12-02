@@ -277,7 +277,8 @@
     $('ftbBtn').setAttribute('aria-pressed', String(black));
     const st = s.stills;
     if (st) {
-      const onAir = s.pgm === st.channel && st.assigned >= 1 ? st.assigned : 0;
+      const knob = st.mode === 'knob';
+      const onAir = knob ? (s.fade > 0 && st.knobStill ? st.knobStill : 0) : s.pgm === st.channel && st.assigned >= 1 ? st.assigned : 0;
       document.querySelectorAll('#stillGrid .btn').forEach((b) => {
         const n = Number(b.dataset.still);
         const name = st.labels[n - 1] || '';
@@ -287,9 +288,15 @@
         b.setAttribute('aria-label', 'Put still ' + n + (name ? ' ' + name : '') + ' on air' + (n === onAir ? ', currently on air' : ''));
         b.title = name ? 'Still ' + n + ': ' + name : 'Still ' + n;
       });
-      $('stillBackBtn').disabled = s.pgm !== st.channel;
-      $('stillBackBtn').textContent = 'Back to ' + (st.returnTo && st.returnTo !== st.channel ? s.labels[st.returnTo - 1] : 'cameras');
-      $('stillNote').textContent = 'Uses input ' + st.channel + ' (' + s.labels[st.channel - 1] + ') · ' + (st.mode === 'cut' ? 'cut' : 'fade');
+      if (knob) {
+        $('stillBackBtn').disabled = !onAir;
+        $('stillBackBtn').textContent = 'Back to program';
+        $('stillNote').textContent = 'Fades over everything with the OUTPUT FADE knob';
+      } else {
+        $('stillBackBtn').disabled = s.pgm !== st.channel;
+        $('stillBackBtn').textContent = 'Back to ' + (st.returnTo && st.returnTo !== st.channel ? s.labels[st.returnTo - 1] : 'cameras');
+        $('stillNote').textContent = 'Uses input ' + st.channel + ' (' + s.labels[st.channel - 1] + ') · ' + (st.mode === 'cut' ? 'cut' : 'fade');
+      }
     }
     document.querySelectorAll('#memGrid .btn').forEach((b) => {
       const m = Number(b.dataset.memory);

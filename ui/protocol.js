@@ -23,6 +23,9 @@
     TRANS_TIME: [0x00, 0x0b, 0x00], // MIX/WIPE time 00H-28H = 0.0-4.0 s
     TRANS_TYPE: [0x00, 0x0c, 0x00], // 0 = MIX, 1 = WIPE
     DSK: [0x00, 0x0f, 0x00], // DSK PGM SW
+    // System area: what turning the OUTPUT FADE knob right does.
+    // 00 BLACK, 01 WHITE, 02 AUDIO, 03 BLACK&AUDIO, 04 WHITE&AUDIO, 05-0C STILL 1-8 OUTPUT
+    FADE_RIGHT_ASSIGN: [0x02, 0x01, 0x08],
   };
   // PinP 1 block = 00 0D xx, PinP 2 block = 00 0E xx
   const PINP_BLOCK = [0x0d, 0x0e];
@@ -179,12 +182,31 @@
       case 'memory':
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
       case 'still': {
+        if (cmd.mode === 'knob') {
+          // Set the knob's right side to STILL n OUTPUT, then turn it right smoothly
+          const msgs = [
+            { bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [4 + clamp(cmd.still, 1, 8)]) },
+            { bytes: cc(CC.FADE_LEFT, 0), delay: 120 },
+          ];
+          for (let i = 1; i <= FTB_STEPS; i++) {
+            msgs.push({ bytes: cc(CC.FADE_RIGHT, Math.round((63 * i) / FTB_STEPS)), delay: FTB_STEP_MS });
+          }
+          return msgs;
+        }
         // Assign STILL n to the spare input, then take that input to air
         const ch = clamp(cmd.channel, 1, 8);
         const msgs = [{ bytes: dt1(inputAssignAddr(ch), [clamp(cmd.still, 1, 8)]) }];
         return msgs.concat(take(ch, cmd.mode));
       }
       case 'stillBack': {
+        if (cmd.mode === 'knob') {
+          const msgs = [];
+          for (let i = FTB_STEPS - 1; i >= 0; i--) {
+            msgs.push({ bytes: cc(CC.FADE_RIGHT, Math.round((63 * i) / FTB_STEPS)), delay: FTB_STEP_MS });
+          }
+          // Put the knob's right side back to what it was (WHITE unless we read otherwise)
+          return msgs.concat(centerNudge(), [{ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [clamp(cmd.restore == null ? 1 : cmd.restore, 0, 4)]), delay: 120 }]);
+        }
         const back = clamp(cmd.returnTo, 1, 8);
         return take(back, cmd.mode);
       }
@@ -199,7 +221,7 @@
 
   /** Requests used to read the switcher's current state. */
   function pollRequests(state) {
-    const extra = state && state.stills ? [rq1(inputAssignAddr(state.stills.channel), 1)] : [];
+    const extra = state && state.stills ? [rq1(inputAssignAddr(state.stills.channel), 1), rq1(ADDR.FADE_RIGHT_ASSIGN, 1)] : [];
     return extra.concat([
       rq1(ADDR.PGM, 2), // PGM + PST
       rq1(ADDR.TRANS_TIME, 1),
@@ -239,7 +261,12 @@
     if ((v = at(ADDR.TRANS_TIME)) !== undefined) set(state, 'transTime', v);
     if ((v = at(ADDR.TRANS_TYPE)) !== undefined) set(state, 'transType', v);
     if ((v = at(ADDR.DSK)) !== undefined) set(state.dsk, 'on', v === 1);
-    if (state.stills) {
+    if (state.stills && (v = at(ADDR.FADE_RIGHT_ASSIGN)) !== undefined) {
+      // Remember the knob's normal setting so it can be restored after a still
+      if (v <= 4) set(state.stills, 'knobRestore', v);
+      set(state.stills, 'knobStill', v >= 5 && v <= 12 ? v - 4 : 0);
+    }
+    if (state.stills && state.stills.mode !== 'knob') {
       const ch = state.stills.channel;
       if ((v = at(inputAssignAddr(ch))) !== undefined) {
         set(state.stills, 'assigned', v);
@@ -285,7 +312,7 @@
       memory: 0,
       labels,
       memLabels: ['', '', '', '', '', '', '', ''],
-      stills: { channel: 8, mode: 'auto', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1 },
+      stills: { channel: 8, mode: 'auto', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1, knobRestore: 1, knobStill: 0 },
     };
   }
 
@@ -314,6 +341,12 @@
       case 'memory': state.memory = clamp(cmd.memory, 1, 8); break;
       case 'still': {
         const st = state.stills;
+        if (cmd.mode === 'knob') {
+          st.knobStill = clamp(cmd.still, 1, 8);
+          st.showing = st.knobStill;
+          state.fade = 63;
+          break;
+        }
         const ch = clamp(cmd.channel, 1, 8);
         if (state.pgm !== ch) st.returnTo = state.pgm;
         if (cmd.mode !== 'cut') state.pst = state.pgm;
@@ -323,6 +356,12 @@
         break;
       }
       case 'stillBack': {
+        if (cmd.mode === 'knob') {
+          state.stills.showing = 0;
+          state.stills.knobStill = 0;
+          state.fade = 0;
+          break;
+        }
         const back = clamp(cmd.returnTo, 1, 8);
         if (cmd.mode !== 'cut') state.pst = state.pgm;
         state.pgm = back;
@@ -332,7 +371,7 @@
       case 'stillSettings': {
         const st = state.stills;
         if (cmd.channel != null) st.channel = clamp(cmd.channel, 1, 8);
-        if (cmd.mode != null) st.mode = cmd.mode === 'cut' ? 'cut' : 'auto';
+        if (cmd.mode != null) st.mode = cmd.mode === 'cut' || cmd.mode === 'knob' ? cmd.mode : 'auto';
         if (Array.isArray(cmd.labels)) st.labels = cmd.labels.slice(0, 8).map((x) => String(x == null ? '' : x).slice(0, 16).trim());
         while (st.labels.length < 8) st.labels.push('');
         break;
@@ -375,9 +414,11 @@
       case 'memory': return 'Recall memory ' + cmd.memory;
       case 'still': {
         const nm = state && state.stills.labels[cmd.still - 1];
+        if (cmd.mode === 'knob') return 'Still ' + cmd.still + (nm ? ' (' + nm + ')' : '') + ' on air over everything (OUTPUT FADE)';
         return 'Still ' + cmd.still + (nm ? ' (' + nm + ')' : '') + ' on air via input ' + cmd.channel + (cmd.mode === 'cut' ? ' (cut)' : ' (fade)');
       }
-      case 'stillBack': return 'Back to input ' + cmd.returnTo + ' (' + ((state && state.labels[cmd.returnTo - 1]) || 'HDMI ' + cmd.returnTo) + ')';
+      case 'stillBack': if (cmd.mode === 'knob') return 'Still off, back to program';
+        return 'Back to input ' + cmd.returnTo + ' (' + ((state && state.labels[cmd.returnTo - 1]) || 'HDMI ' + cmd.returnTo) + ')';
       case 'stillSettings': return 'Still image settings changed';
       case 'label': return 'Rename input ' + cmd.input + ' → ' + cmd.name;
       case 'memLabel': return 'Rename memory ' + cmd.memory + ' → ' + (cmd.name || '(no name)');
