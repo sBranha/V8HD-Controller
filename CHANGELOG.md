@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 (2026-12-01)
+
+- Fix: the Menu's settings list scrolls (long sections like Panel lock and Audio input were cut off)
+
 ## 1.4.0 (2026-12-01)
 
 - New Menu button: the switcher's MENU settings (about 490 of them, from the firmware 3.x reference) in the app, on the booth computer, remote computers and phones. Opening a section reads the current values; changes are sent straight to the switcher and read back
