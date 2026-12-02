@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3 (2026-12-02)
+
+- Mac app runs on macOS 10.15 Catalina again (built with Electron 32; Electron 33 needs macOS 11)
+
 ## 1.4.2 (2026-12-01)
 
 - Phones, remote computers and browsers reload the control panel automatically when the booth computer has been updated (they used to keep showing the old version until the app was closed)

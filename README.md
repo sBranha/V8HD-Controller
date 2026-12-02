@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.4.2
+Version 1.4.3
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -9,14 +9,14 @@ Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either
 
 ## Switcher firmware
 
-Version 1.4.2 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
+Version 1.4.3 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
 
 ## Download
 
 Go to **[Releases](../../releases/latest)** and download:
 
 - Windows: `V8HD-Controller-Setup-<version>.exe`
-- Mac: `V8HD-Controller-<version>.dmg` (works on Intel and Apple Silicon)
+- Mac: `V8HD-Controller-<version>.dmg` (works on Intel and Apple Silicon, macOS 10.15 Catalina or later)
 - Android phone/tablet: `V8HD-Controller-Android-<version>.apk` (remote only)
 
 The installers are not signed with a paid developer certificate, so the first launch shows a warning:

@@ -1,7 +1,7 @@
 {
   "name": "v8hd-controller",
   "productName": "V-8HD Controller",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Control a Roland V-8HD video switcher from Windows or Mac, locally over USB or from another room over the network.",
   "main": "src/main.js",
   "author": "sBranha",
@@ -14,7 +14,7 @@
     "dist:mac": "electron-builder --mac --publish never"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
+    "electron": "~32.3.0",
     "electron-builder": "^25.1.8"
   },
   "build": {
@@ -61,7 +61,8 @@
       "extendInfo": {
         "NSLocalNetworkUsageDescription": "V-8HD Controller uses the local network to let other computers control the switcher.",
         "NSCameraUsageDescription": "V-8HD Controller shows the switcher's picture from an HDMI capture device and shares it with remote computers."
-      }
+      },
+      "minimumSystemVersion": "10.15"
     },
     "dmg": {
       "artifactName": "V8HD-Controller-${version}.dmg"
