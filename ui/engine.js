@@ -14,6 +14,7 @@
       this.onLog = opts.onLog || function () {};
       this.state = P.initialState();
       if (opts.labels && opts.labels.length === 8) this.state.labels = opts.labels.slice();
+      if (opts.memLabels && opts.memLabels.length === 8) this.state.memLabels = opts.memLabels.slice();
       this.access = null;
       this.output = null;
       this.input = null;
@@ -125,7 +126,7 @@
       }
       const text = P.describe(cmd, this.state);
       P.applyCommand(this.state, cmd);
-      if (cmd.type === 'label') {
+      if (cmd.type === 'label' || cmd.type === 'memLabel') {
         this.log('info', text, source);
         this.emit();
         return;

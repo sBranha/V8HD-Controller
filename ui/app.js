@@ -68,8 +68,8 @@
   for (let m = 1; m <= 8; m++) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn';
-    b.textContent = 'Memory ' + m;
+    b.className = 'btn mem';
+    b.innerHTML = '<span>' + m + '</span><small></small>';
     b.dataset.memory = m;
     b.addEventListener('click', () => send({ type: 'memory', memory: m }));
     $('memGrid').appendChild(b);
@@ -128,29 +128,43 @@
     $('fadeLabel').textContent = v === 0 ? 'Normal' : (v < 0 ? 'Left ' : 'Right ') + Math.round((Math.abs(v) / 63) * 100) + '%';
   }
 
-  // Rename dialog
-  $('renameBtn').addEventListener('click', () => {
+  // Rename dialog (inputs and memories share it)
+  let renameKind = 'label';
+  function openRename(kind) {
+    renameKind = kind;
+    const isMem = kind === 'memLabel';
+    $('renameTitle').textContent = isMem ? 'Rename memories' : 'Rename inputs';
+    $('renameDesc').textContent = isMem
+      ? 'Names show under the memory numbers on every connected computer. Leave a box empty for no name.'
+      : 'Names show on every computer connected to this switcher.';
     const grid = $('renameGrid');
     grid.innerHTML = '';
-    state.labels.forEach((name, i) => {
+    const names = isMem ? state.memLabels || [] : state.labels;
+    for (let i = 0; i < 8; i++) {
       const l = document.createElement('label');
-      l.textContent = 'Input ' + (i + 1);
+      l.textContent = (isMem ? 'Memory ' : 'Input ') + (i + 1);
       const input = document.createElement('input');
-      input.maxLength = 24;
-      input.value = name;
-      input.dataset.input = i + 1;
+      input.maxLength = isMem ? 16 : 24;
+      input.value = names[i] || '';
+      input.dataset.n = i + 1;
       l.appendChild(input);
       grid.appendChild(l);
-    });
+    }
     $('renameDialog').hidden = false;
     grid.querySelector('input').focus();
-  });
+  }
+  $('renameBtn').addEventListener('click', () => openRename('label'));
+  $('renameMemBtn').addEventListener('click', () => openRename('memLabel'));
   $('renameCancel').addEventListener('click', () => ($('renameDialog').hidden = true));
   $('renameForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    const isMem = renameKind === 'memLabel';
+    const names = isMem ? state.memLabels || [] : state.labels;
     $('renameGrid').querySelectorAll('input').forEach((input) => {
-      const i = Number(input.dataset.input);
-      if (input.value.trim() !== state.labels[i - 1]) send({ type: 'label', input: i, name: input.value });
+      const i = Number(input.dataset.n);
+      if (input.value.trim() === (names[i - 1] || '')) return;
+      if (isMem) send({ type: 'memLabel', memory: i, name: input.value });
+      else send({ type: 'label', input: i, name: input.value });
     });
     $('renameDialog').hidden = true;
   });
@@ -220,7 +234,15 @@
     const black = s.fade <= -60;
     $('ftbBtn').textContent = black ? 'Black · tap to fade up' : 'Fade to black';
     $('ftbBtn').setAttribute('aria-pressed', String(black));
-    document.querySelectorAll('#memGrid .btn').forEach((b) => b.classList.toggle('last', Number(b.dataset.memory) === s.memory));
+    document.querySelectorAll('#memGrid .btn').forEach((b) => {
+      const m = Number(b.dataset.memory);
+      const name = (s.memLabels && s.memLabels[m - 1]) || '';
+      b.classList.toggle('last', m === s.memory);
+      b.querySelector('small').textContent = name;
+      b.querySelector('small').hidden = !name;
+      b.setAttribute('aria-label', 'Recall memory ' + m + (name ? ', ' + name : ''));
+      b.title = name ? 'Memory ' + m + ': ' + name : 'Memory ' + m;
+    });
 
     const pill = $('statusPill');
     pill.classList.remove('ok', 'warn', 'bad');
@@ -284,6 +306,7 @@
     };
     const engine = new window.V8Engine({
       labels: info && info.labels,
+      memLabels: info && info.memLabels,
       deviceName: info && info.deviceName,
       onState: (s) => {
         engineState = s;

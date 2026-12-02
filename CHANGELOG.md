@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4 (2026-12-01)
+
+- Memory buttons show a big number that fits the button, with an optional name underneath
+- Rename memories (shared with every connected computer)
+
 ## 1.1.3 (2026-12-01)
 
 - PinP shape (rectangle, circle, diamond), border color or soft edge, and border width, controlled from the app

@@ -38,6 +38,7 @@ function loadSettings() {
     port: DEFAULT_PORT,
     startAtLogin: true,
     labels: null,
+    memLabels: null,
     deviceName: '',
     demo: false,
     lastRemote: null,
@@ -272,6 +273,7 @@ ipcMain.handle('host:info', (e) => {
     version: app.getVersion(),
     name: settings.hostName,
     labels: settings.labels,
+    memLabels: settings.memLabels,
     deviceName: settings.deviceName,
     demo: settings.demo,
     port: activePort,
@@ -309,6 +311,10 @@ ipcMain.on('host:state', (e, state) => {
   let dirty = false;
   if (Array.isArray(state.labels) && JSON.stringify(state.labels) !== JSON.stringify(settings.labels)) {
     settings.labels = state.labels.slice(0, 8).map((s) => String(s).slice(0, 24));
+    dirty = true;
+  }
+  if (Array.isArray(state.memLabels) && JSON.stringify(state.memLabels) !== JSON.stringify(settings.memLabels)) {
+    settings.memLabels = state.memLabels.slice(0, 8).map((s) => String(s).slice(0, 16));
     dirty = true;
   }
   if (typeof state.demo === 'boolean' && state.demo !== settings.demo) {

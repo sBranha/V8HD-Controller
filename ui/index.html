@@ -100,7 +100,7 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Memories</h2><span class="hint">Saved on the switcher</span></div>
+        <div class="card-head"><h2>Memories</h2><button class="link-btn" id="renameMemBtn" type="button">Rename…</button></div>
         <div class="mem-grid" id="memGrid"></div>
       </div>
 
@@ -129,8 +129,8 @@
 
 <div class="overlay" id="renameDialog" hidden>
   <form class="dialog" id="renameForm">
-    <h2>Rename inputs</h2>
-    <p>Names show on every computer connected to this switcher.</p>
+    <h2 id="renameTitle">Rename inputs</h2>
+    <p id="renameDesc">Names show on every computer connected to this switcher.</p>
     <div class="rename-grid" id="renameGrid"></div>
     <div class="dialog-actions">
       <button class="btn" type="button" id="renameCancel">Cancel</button>

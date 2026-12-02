@@ -126,3 +126,12 @@ test('PinP shape and border use addresses 0E, 0F, 10', () => {
   assert.strictEqual(s.pinp[0].borderColor, 8);
   assert.strictEqual(s.pinp[0].borderWidth, 5);
 });
+
+test('memory names are app-only', () => {
+  const s = P.initialState();
+  assert.deepStrictEqual(P.buildCommand({ type: 'memLabel', memory: 3, name: 'Sermon' }), []);
+  P.applyCommand(s, { type: 'memLabel', memory: 3, name: ' Sermon ' });
+  assert.strictEqual(s.memLabels[2], 'Sermon');
+  P.applyCommand(s, { type: 'memLabel', memory: 3, name: '' });
+  assert.strictEqual(s.memLabels[2], '');
+});

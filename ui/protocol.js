@@ -83,7 +83,7 @@
 
   const COMMAND_TYPES = [
     'pgm', 'pst', 'cut', 'auto', 'transTime', 'transType', 'pinpOn', 'pinpSource',
-    'pinpSize', 'pinpPosH', 'pinpPosV', 'pinpShape', 'pinpBorderColor', 'pinpBorderWidth', 'dskOn', 'fade', 'ftb', 'memory', 'label',
+    'pinpSize', 'pinpPosH', 'pinpPosV', 'pinpShape', 'pinpBorderColor', 'pinpBorderWidth', 'dskOn', 'fade', 'ftb', 'memory', 'label', 'memLabel',
   ];
   const FTB_STEPS = 16;
   const FTB_STEP_MS = 50;
@@ -163,6 +163,7 @@
       case 'memory':
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
       case 'label':
+      case 'memLabel':
         return []; // app-only, nothing sent to the switcher
     }
     return null;
@@ -246,6 +247,7 @@
       fade: 0,
       memory: 0,
       labels,
+      memLabels: ['', '', '', '', '', '', '', ''],
     };
   }
 
@@ -272,6 +274,12 @@
       case 'fade': state.fade = clamp(cmd.value, -63, 63); break;
       case 'ftb': state.fade = cmd.on ? -63 : 0; break;
       case 'memory': state.memory = clamp(cmd.memory, 1, 8); break;
+      case 'memLabel': {
+        const i = clamp(cmd.memory, 1, 8) - 1;
+        if (!state.memLabels) state.memLabels = ['', '', '', '', '', '', '', ''];
+        state.memLabels[i] = String(cmd.name == null ? '' : cmd.name).slice(0, 16).trim();
+        break;
+      }
       case 'label': {
         const i = clamp(cmd.input, 1, 8) - 1;
         const name = String(cmd.name == null ? '' : cmd.name).slice(0, 24).trim();
@@ -303,6 +311,7 @@
       case 'ftb': return cmd.on ? 'Fade to black' : 'Fade up from black';
       case 'memory': return 'Recall memory ' + cmd.memory;
       case 'label': return 'Rename input ' + cmd.input + ' → ' + cmd.name;
+      case 'memLabel': return 'Rename memory ' + cmd.memory + ' → ' + (cmd.name || '(no name)');
     }
     return cmd.type;
   }

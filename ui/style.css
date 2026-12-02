@@ -65,7 +65,9 @@ select { background: var(--raised); border: 1px solid var(--line2); border-radiu
 .toggle.on { background: var(--amber); border-color: var(--amber); color: #1a1205; font-weight: 700; }
 .fade-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -6px; }
 .mem-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.mem-grid .btn { min-height: 44px; font-weight: 600; }
+.mem-grid .btn.mem { min-height: 56px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
+.mem-grid .btn.mem span { font-size: 18px; font-weight: 700; line-height: 1.1; }
+.mem-grid .btn.mem small { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mem-grid .btn.last { border-color: var(--accent); color: #c7d4ff; }
 
 .log-card { flex: 1; }
