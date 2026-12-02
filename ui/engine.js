@@ -123,6 +123,8 @@
 
     /** Run an app command from this computer or a remote. */
     execute(cmd, source) {
+      if (cmd && cmd.type === 'pinpOn') cmd = Object.assign({}, cmd, { current: this.state.pinp[(cmd.n === 2 ? 2 : 1) - 1].on });
+      if (cmd && cmd.type === 'dskOn') cmd = Object.assign({}, cmd, { current: this.state.dsk.on });
       if (cmd && cmd.type === 'ftb') {
         const st = this.state.stills;
         const stillShowing = !!(st && st.mode === 'knob' && this.state.fade > 0 && st.knobStill > 0);

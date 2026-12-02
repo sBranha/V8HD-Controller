@@ -55,7 +55,7 @@ test('memory recall is a program change', () => {
 
 test('fade sends left/right knob CCs', () => {
   assert.deepStrictEqual(P.buildCommand({ type: 'fade', value: -63 }).map((m) => hex(m.bytes)), ['B0 22 3F', 'B0 23 00']);
-  assert.deepStrictEqual(P.buildCommand({ type: 'fade', value: 0 }).map((m) => hex(m.bytes)), ['B0 22 00', 'B0 23 00', 'B0 23 01', 'B0 23 00', 'B0 22 01', 'B0 22 00']);
+  assert.deepStrictEqual(P.buildCommand({ type: 'fade', value: 0 }).map((m) => hex(m.bytes)).slice(0, 6), ['B0 22 00', 'B0 23 00', 'B0 23 01', 'B0 23 00', 'B0 22 01', 'B0 22 00']);
 });
 
 test('unknown commands are rejected', () => {
@@ -99,19 +99,6 @@ test('labels are app-only and trimmed', () => {
   assert.strictEqual(s.labels[1], 'HDMI 2');
 });
 
-test('fade to black ramps the left knob to full, and back up', () => {
-  const down = P.buildCommand({ type: 'ftb', on: true, from: 0 });
-  assert.strictEqual(P.hex(down[0].bytes), 'B0 23 00');
-  assert.strictEqual(P.hex(down[down.length - 1].bytes), 'B0 22 3F');
-  assert.strictEqual(down.length, 17);
-  const up = P.buildCommand({ type: 'ftb', on: false, from: -63 });
-  assert.strictEqual(P.hex(up[1].bytes).slice(0, 5), 'B0 22');
-  assert.strictEqual(P.hex(up[up.length - 1].bytes), 'B0 22 00');
-  assert.deepStrictEqual(up.slice(-4).map((m) => P.hex(m.bytes)), ['B0 23 01', 'B0 23 00', 'B0 22 01', 'B0 22 00']);
-  const s = P.initialState();
-  P.applyCommand(s, { type: 'ftb', on: true });
-  assert.strictEqual(s.fade, -63);
-});
 
 test('PinP shape and border use addresses 0E, 0F, 10', () => {
   assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpShape', n: 1, value: 1 })[0].bytes.slice(8, 12)), '00 0D 0E 01');
@@ -169,13 +156,32 @@ test('still settings are app-only and polled assign is read', () => {
   assert.strictEqual(s.stills.assigned, 4);
 });
 
-test('still over everything: set knob right to STILL n, turn it, then restore', () => {
+
+test('switching stills while one is showing only swaps the image', () => {
+  const m = P.buildCommand({ type: 'still', still: 5, mode: 'knob', showing: true });
+  assert.strictEqual(m.length, 1);
+  assert.strictEqual(P.hex(m[0].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [9])));
+  assert.strictEqual(P.initialState().stills.mode, 'knob');
+});
+
+
+test('fade to black uses the 3.x fade triggers', () => {
+  assert.deepStrictEqual(P.buildCommand({ type: 'ftb', on: true }).map((m) => P.hex(m.bytes)), [P.hex(P.dt1([0x0a, 0x20, 0x11], [0x0a]))]);
+  assert.deepStrictEqual(P.buildCommand({ type: 'ftb', on: false }).map((m) => P.hex(m.bytes)), [P.hex(P.dt1([0x0a, 0x20, 0x10], [0x0a]))]);
+  const withStill = P.buildCommand({ type: 'ftb', on: true, stillShowing: true, restore: 1 });
+  assert.strictEqual(P.hex(withStill[1].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [1])));
+  const s = P.initialState();
+  s.stills.knobStill = 2;
+  P.applyCommand(s, { type: 'ftb', on: true });
+  assert.strictEqual(s.fade, -63);
+  assert.strictEqual(s.stills.knobStill, 0);
+});
+
+test('still over everything: assign STILL n to the right side, then right fade trigger; back = off trigger + restore', () => {
   const on = P.buildCommand({ type: 'still', still: 2, mode: 'knob' });
-  assert.strictEqual(P.hex(on[0].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [6])));
-  assert.strictEqual(P.hex(on[on.length - 1].bytes), 'B0 23 3F');
+  assert.deepStrictEqual(on.map((m) => P.hex(m.bytes)), [P.hex(P.dt1([0x02, 0x01, 0x08], [6])), P.hex(P.dt1([0x0a, 0x20, 0x12], [5]))]);
   const off = P.buildCommand({ type: 'stillBack', mode: 'knob', restore: 1 });
-  assert.strictEqual(P.hex(off[off.length - 1].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [1])));
-  assert.ok(off.some((m) => P.hex(m.bytes) === 'B0 23 00'));
+  assert.deepStrictEqual(off.map((m) => P.hex(m.bytes)), [P.hex(P.dt1([0x0a, 0x20, 0x10], [5])), P.hex(P.dt1([0x02, 0x01, 0x08], [1]))]);
   const s = P.initialState();
   P.applyCommand(s, { type: 'stillSettings', mode: 'knob' });
   const r = P.parseDT1(P.dt1([0x02, 0x01, 0x08], [4]));
@@ -187,25 +193,12 @@ test('still over everything: set knob right to STILL n, turn it, then restore', 
   assert.strictEqual(s.stills.knobStill, 3);
 });
 
-test('switching stills while one is showing only swaps the image', () => {
-  const m = P.buildCommand({ type: 'still', still: 5, mode: 'knob', showing: true });
-  assert.strictEqual(m.length, 1);
-  assert.strictEqual(P.hex(m[0].bytes), P.hex(P.dt1([0x02, 0x01, 0x08], [9])));
-  assert.strictEqual(P.initialState().stills.mode, 'knob');
-});
-
-test('fade to black while a still is up: still out, center, restore knob, then black', () => {
-  const msgs = P.buildCommand({ type: 'ftb', on: true, stillShowing: true, restore: 1 }).map((m) => P.hex(m.bytes));
-  const restoreAt = msgs.indexOf(P.hex(P.dt1([0x02, 0x01, 0x08], [1])));
-  const nudgeAt = msgs.indexOf('B0 23 01');
-  assert.ok(nudgeAt > 0 && restoreAt > nudgeAt);
-  assert.strictEqual(msgs[restoreAt - 1], 'B0 22 00');
-  assert.strictEqual(msgs[msgs.length - 1], 'B0 22 3F');
-  assert.ok(msgs.slice(0, nudgeAt).every((m) => m.startsWith('B0 23')));
-  const s = P.initialState();
-  s.stills.knobStill = 2;
-  s.fade = 63;
-  P.applyCommand(s, { type: 'ftb', on: true, stillShowing: true });
-  assert.strictEqual(s.stills.knobStill, 0);
-  assert.strictEqual(s.fade, -63);
+test('PinP and DSK on/off press the switcher panel buttons, only when needed', () => {
+  assert.deepStrictEqual(P.buildCommand({ type: 'pinpOn', n: 1, on: false, current: true }).map((m) => P.hex(m.bytes)), [
+    P.hex(P.dt1([0x0b, 0x00, 0x28], [1])),
+    P.hex(P.dt1([0x0b, 0x00, 0x28], [0])),
+  ]);
+  assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpOn', n: 2, on: true, current: false })[0].bytes), P.hex(P.dt1([0x0b, 0x00, 0x2c], [1])));
+  assert.deepStrictEqual(P.buildCommand({ type: 'pinpOn', n: 1, on: true, current: true }), []);
+  assert.strictEqual(P.hex(P.buildCommand({ type: 'dskOn', on: true, current: false })[0].bytes), P.hex(P.dt1([0x0b, 0x00, 0x24], [1])));
 });

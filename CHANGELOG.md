@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (2026-12-01)
+
+- Uses V-8HD firmware 3.x commands (switcher firmware 3.11 or later recommended)
+- Fade to black, fade up and still images use the switcher's own OUTPUT FADE triggers instead of imitating the knob: full fades, work with PinP up, and work whatever position the physical knob is in
+- PinP and DSK on/off press the switcher's own buttons, so the buttons on the switcher keep working after using the app
+
 ## 1.2.4 (2026-12-01)
 
 - Fix: Fade to black now works while a still image is showing (fades the still away, then fades to black)

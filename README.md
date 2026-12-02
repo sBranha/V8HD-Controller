@@ -1,11 +1,15 @@
 # V-8HD Controller
 
-Version 1.2.4
+Version 1.3.0
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
 - **Locally**: the computer is plugged into the V-8HD's USB port (the *host*), or
 - **From another room**: any other computer on the same network (a *remote*) controls it through the host. Phones and tablets can also open the control panel in a web browser.
+
+## Switcher firmware
+
+Version 1.3.0 and later use commands from **V-8HD firmware 3.x** (fade triggers and panel button presses). Update the V-8HD to firmware 3.11 or later.
 
 ## Download
 

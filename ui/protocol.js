@@ -26,7 +26,15 @@
     // System area: what turning the OUTPUT FADE knob right does.
     // 00 BLACK, 01 WHITE, 02 AUDIO, 03 BLACK&AUDIO, 04 WHITE&AUDIO, 05-0C STILL 1-8 OUTPUT
     FADE_RIGHT_ASSIGN: [0x02, 0x01, 0x08],
+    // Firmware 3.x "Other" area triggers (value = fade time 00H-28H = 0.0-4.0 s, 7FH = switcher setting)
+    FADE_OFF_TRIG: [0x0a, 0x20, 0x10],
+    FADE_LEFT_TRIG: [0x0a, 0x20, 0x11],
+    FADE_RIGHT_TRIG: [0x0a, 0x20, 0x12],
   };
+  // Firmware 3.x panel buttons (01H = press, 00H = release), same as pressing them on the switcher
+  const BUTTON = { DSK_ON: [0x0b, 0x00, 0x24], PINP1_ON: [0x0b, 0x00, 0x28], PINP2_ON: [0x0b, 0x00, 0x2c] };
+  const FADE_TIME = 0x0a; // 1.0 s
+  const STILL_FADE_TIME = 0x05; // 0.5 s
   // PinP 1 block = 00 0D xx, PinP 2 block = 00 0E xx
   const PINP_BLOCK = [0x0d, 0x0e];
   const PINP = { PGM_SW: 0x00, SOURCE: 0x02, POS_H: 0x04, POS_V: 0x06, SIZE: 0x08, SHAPE: 0x0e, BORDER_COLOR: 0x0f, BORDER_WIDTH: 0x10 };
@@ -92,6 +100,14 @@
   const FTB_STEPS = 16;
   const FTB_STEP_MS = 50;
 
+  function press(addr) {
+    return [{ bytes: dt1(addr, [1]) }, { bytes: dt1(addr, [0]), delay: 80 }];
+  }
+
+  function restoreValue(cmd) {
+    return clamp(cmd.restore == null ? 1 : cmd.restore, 0, 4);
+  }
+
   /**
    * The V-8HD only clears a fade when the OUTPUT FADE knob passes through center,
    * so after returning to center, step one notch to each side and back.
@@ -142,7 +158,10 @@
       case 'transType':
         return [{ bytes: dt1(ADDR.TRANS_TYPE, [clamp(cmd.value, 0, 1)]) }];
       case 'pinpOn':
-        return [{ bytes: dt1(pinpAddr(n, PINP.PGM_SW), [cmd.on ? 1 : 0]) }];
+        // Press the switcher's own PinP [ON] button so the panel stays in charge too.
+        // Only press when the state needs to change (the button toggles).
+        if (cmd.current != null && !!cmd.current === !!cmd.on) return [];
+        return press(n === 2 ? BUTTON.PINP2_ON : BUTTON.PINP1_ON);
       case 'pinpSource':
         return [{ bytes: dt1(pinpAddr(n, PINP.SOURCE), [clamp(cmd.source, 0, 15)]) }];
       case 'pinpSize':
@@ -158,52 +177,35 @@
       case 'pinpBorderWidth':
         return [{ bytes: dt1(pinpAddr(n, PINP.BORDER_WIDTH), [clamp(cmd.value, 0, 14)]) }];
       case 'dskOn':
-        return [{ bytes: dt1(ADDR.DSK, [cmd.on ? 1 : 0]) }];
+        if (cmd.current != null && !!cmd.current === !!cmd.on) return [];
+        return press(BUTTON.DSK_ON);
       case 'fade': {
         const v = clamp(cmd.value, -63, 63);
         const msgs = [
           { bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0) },
           { bytes: cc(CC.FADE_RIGHT, v > 0 ? v : 0) },
         ];
-        return v === 0 ? msgs.concat(centerNudge()) : msgs;
+        return v === 0 ? msgs.concat(centerNudge(), [{ bytes: dt1(ADDR.FADE_OFF_TRIG, [STILL_FADE_TIME]), delay: 40 }]) : msgs;
       }
       case 'ftb': {
-        // Fade to black (on) or back up (off) by turning the OUTPUT FADE knob left smoothly.
-        // Factory setting: knob left = fade to black.
-        if (cmd.on && cmd.stillShowing) {
-          // A still is up on the knob's right side: fade it away, pass through center,
-          // put the right side back to normal, then fade to black on the left side
-          const msgs = [];
-          for (let i = 7; i >= 0; i--) msgs.push({ bytes: cc(CC.FADE_RIGHT, Math.round((63 * i) / 8)), delay: FTB_STEP_MS });
-          msgs.push(...centerNudge());
-          msgs.push({ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [clamp(cmd.restore == null ? 1 : cmd.restore, 0, 4)]), delay: 120 });
-          for (let i = 1; i <= FTB_STEPS; i++) msgs.push({ bytes: cc(CC.FADE_LEFT, Math.round((63 * i) / FTB_STEPS)), delay: FTB_STEP_MS });
+        // Fade to black uses the left side of OUTPUT FADE (factory setting: BLACK)
+        if (cmd.on) {
+          const msgs = [{ bytes: dt1(ADDR.FADE_LEFT_TRIG, [FADE_TIME]) }];
+          // If a still was up on the right side, put the right side back to normal after the fade
+          if (cmd.stillShowing) msgs.push({ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [restoreValue(cmd)]), delay: 1200 });
           return msgs;
         }
-        const start = clamp(cmd.from == null ? 0 : cmd.from, -63, 63);
-        const target = cmd.on ? -63 : 0;
-        const msgs = [{ bytes: cc(CC.FADE_RIGHT, 0) }];
-        for (let i = 1; i <= FTB_STEPS; i++) {
-          const v = Math.round(start + ((target - start) * i) / FTB_STEPS);
-          msgs.push({ bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0), delay: FTB_STEP_MS });
-        }
-        return cmd.on ? msgs : msgs.concat(centerNudge());
+        return [{ bytes: dt1(ADDR.FADE_OFF_TRIG, [FADE_TIME]) }];
       }
       case 'memory':
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
       case 'still': {
         if (cmd.mode === 'knob') {
-          // Already showing a still: just swap which still the knob outputs
-          if (cmd.showing) return [{ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [4 + clamp(cmd.still, 1, 8)]) }];
-          // Set the knob's right side to STILL n OUTPUT, then turn it right smoothly
-          const msgs = [
-            { bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [4 + clamp(cmd.still, 1, 8)]) },
-            { bytes: cc(CC.FADE_LEFT, 0), delay: 120 },
-          ];
-          for (let i = 1; i <= FTB_STEPS; i++) {
-            msgs.push({ bytes: cc(CC.FADE_RIGHT, Math.round((63 * i) / FTB_STEPS)), delay: FTB_STEP_MS });
-          }
-          return msgs;
+          const assign = { bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [4 + clamp(cmd.still, 1, 8)]) };
+          // Already showing a still: just swap which still is output
+          if (cmd.showing) return [assign];
+          // Right side of OUTPUT FADE -> STILL n OUTPUT, then fade it in
+          return [assign, { bytes: dt1(ADDR.FADE_RIGHT_TRIG, [STILL_FADE_TIME]), delay: 150 }];
         }
         // Assign STILL n to the spare input, then take that input to air
         const ch = clamp(cmd.channel, 1, 8);
@@ -212,12 +214,11 @@
       }
       case 'stillBack': {
         if (cmd.mode === 'knob') {
-          const msgs = [];
-          for (let i = FTB_STEPS - 1; i >= 0; i--) {
-            msgs.push({ bytes: cc(CC.FADE_RIGHT, Math.round((63 * i) / FTB_STEPS)), delay: FTB_STEP_MS });
-          }
-          // Put the knob's right side back to what it was (WHITE unless we read otherwise)
-          return msgs.concat(centerNudge(), [{ bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [clamp(cmd.restore == null ? 1 : cmd.restore, 0, 4)]), delay: 120 }]);
+          // Fade the still away, then put the right side back to what it was
+          return [
+            { bytes: dt1(ADDR.FADE_OFF_TRIG, [STILL_FADE_TIME]) },
+            { bytes: dt1(ADDR.FADE_RIGHT_ASSIGN, [restoreValue(cmd)]), delay: 700 },
+          ];
         }
         const back = clamp(cmd.returnTo, 1, 8);
         return take(back, cmd.mode);
@@ -449,7 +450,7 @@
   }
 
   return {
-    HEADER, ADDR, PINP, CC, SOURCES, SHAPES, BORDER_COLORS, COMMAND_TYPES,
+    HEADER, ADDR, BUTTON, PINP, CC, SOURCES, SHAPES, BORDER_COLORS, COMMAND_TYPES,
     checksum, dt1, rq1, to14, from14, cc, pc,
     buildCommand, pollRequests, parseDT1, applyDT1, applyCommand,
     initialState, describe, hex, clamp,
