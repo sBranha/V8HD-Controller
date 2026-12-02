@@ -81,8 +81,10 @@
 
   const COMMAND_TYPES = [
     'pgm', 'pst', 'cut', 'auto', 'transTime', 'transType', 'pinpOn', 'pinpSource',
-    'pinpSize', 'pinpPosH', 'pinpPosV', 'dskOn', 'fade', 'memory', 'label',
+    'pinpSize', 'pinpPosH', 'pinpPosV', 'dskOn', 'fade', 'ftb', 'memory', 'label',
   ];
+  const FTB_STEPS = 16;
+  const FTB_STEP_MS = 50;
 
   /**
    * Turn an app command into MIDI messages.
@@ -123,6 +125,18 @@
           { bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0) },
           { bytes: cc(CC.FADE_RIGHT, v > 0 ? v : 0) },
         ];
+      }
+      case 'ftb': {
+        // Fade to black (on) or back up (off) by turning the OUTPUT FADE knob left smoothly.
+        // Factory setting: knob left = fade to black.
+        const start = clamp(cmd.from == null ? 0 : cmd.from, -63, 63);
+        const target = cmd.on ? -63 : 0;
+        const msgs = [{ bytes: cc(CC.FADE_RIGHT, 0) }];
+        for (let i = 1; i <= FTB_STEPS; i++) {
+          const v = Math.round(start + ((target - start) * i) / FTB_STEPS);
+          msgs.push({ bytes: cc(CC.FADE_LEFT, v < 0 ? -v : 0), delay: FTB_STEP_MS });
+        }
+        return msgs;
       }
       case 'memory':
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
@@ -228,6 +242,7 @@
       case 'pinpPosV': p.posV = clamp(cmd.value, -50, 50); break;
       case 'dskOn': state.dsk.on = !!cmd.on; break;
       case 'fade': state.fade = clamp(cmd.value, -63, 63); break;
+      case 'ftb': state.fade = cmd.on ? -63 : 0; break;
       case 'memory': state.memory = clamp(cmd.memory, 1, 8); break;
       case 'label': {
         const i = clamp(cmd.input, 1, 8) - 1;
@@ -254,6 +269,7 @@
       case 'pinpPosV': return 'PinP ' + (cmd.n || 1) + ' position V ' + cmd.value + '%';
       case 'dskOn': return 'DSK' + (cmd.on ? ' ON' : ' OFF');
       case 'fade': return 'Output fade ' + cmd.value;
+      case 'ftb': return cmd.on ? 'Fade to black' : 'Fade up from black';
       case 'memory': return 'Recall memory ' + cmd.memory;
       case 'label': return 'Rename input ' + cmd.input + ' → ' + cmd.name;
     }

@@ -102,6 +102,8 @@
   $('dskBtn').addEventListener('click', () => send({ type: 'dskOn', on: !state.dsk.on }));
   slider('fade', (v) => send({ type: 'fade', value: v }), fadeLabel);
   $('fadeReset').addEventListener('click', () => send({ type: 'fade', value: 0 }));
+  const isBlack = () => state.fade <= -60;
+  $('ftbBtn').addEventListener('click', () => send({ type: 'ftb', on: !isBlack() }));
   $('clearLog').addEventListener('click', () => ($('log').innerHTML = ''));
   $('videoFull').addEventListener('click', () => {
     const box = $('videoBox');
@@ -151,6 +153,9 @@
     if (m) {
       e.preventDefault();
       send({ type: e.shiftKey ? 'pgm' : 'pst', input: Number(m[1]) });
+    } else if (e.code === 'KeyB') {
+      e.preventDefault();
+      send({ type: 'ftb', on: !isBlack() });
     } else if (e.code === 'Space') {
       e.preventDefault();
       send({ type: 'cut' });
@@ -197,6 +202,9 @@
     $('dskBtn').classList.toggle('on', s.dsk.on);
     $('dskBtn').setAttribute('aria-pressed', String(s.dsk.on));
     setSlider('fade', s.fade, fadeLabel);
+    const black = s.fade <= -60;
+    $('ftbBtn').textContent = black ? 'Black · tap to fade up' : 'Fade to black';
+    $('ftbBtn').setAttribute('aria-pressed', String(black));
     document.querySelectorAll('#memGrid .btn').forEach((b) => b.classList.toggle('last', Number(b.dataset.memory) === s.memory));
 
     const pill = $('statusPill');

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-01)
+
+- Fade to black button (and B key): smooth fade to black and back up, using the OUTPUT FADE knob's left side
+
 ## 1.1.0 (2026-12-01)
 
 - Optional live view: show the picture from an HDMI-to-USB capture device on the booth computer and stream it to remote computers and phones (off unless a source is chosen)

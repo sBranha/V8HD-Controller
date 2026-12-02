@@ -97,3 +97,16 @@ test('labels are app-only and trimmed', () => {
   P.applyCommand(s, { type: 'label', input: 2, name: '' });
   assert.strictEqual(s.labels[1], 'HDMI 2');
 });
+
+test('fade to black ramps the left knob to full, and back up', () => {
+  const down = P.buildCommand({ type: 'ftb', on: true, from: 0 });
+  assert.strictEqual(P.hex(down[0].bytes), 'B0 23 00');
+  assert.strictEqual(P.hex(down[down.length - 1].bytes), 'B0 22 3F');
+  assert.strictEqual(down.length, 17);
+  const up = P.buildCommand({ type: 'ftb', on: false, from: -63 });
+  assert.strictEqual(P.hex(up[1].bytes).slice(0, 5), 'B0 22');
+  assert.strictEqual(P.hex(up[up.length - 1].bytes), 'B0 22 00');
+  const s = P.initialState();
+  P.applyCommand(s, { type: 'ftb', on: true });
+  assert.strictEqual(s.fade, -63);
+});

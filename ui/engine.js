@@ -117,6 +117,7 @@
 
     /** Run an app command from this computer or a remote. */
     execute(cmd, source) {
+      if (cmd && cmd.type === 'ftb') cmd = Object.assign({}, cmd, { from: this.state.fade });
       const msgs = P.buildCommand(cmd);
       if (msgs === null) {
         this.log('error', 'Ignored unknown command', source);
