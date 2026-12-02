@@ -135,3 +135,36 @@ test('memory names are app-only', () => {
   P.applyCommand(s, { type: 'memLabel', memory: 3, name: '' });
   assert.strictEqual(s.memLabels[2], '');
 });
+
+test('still image: assign to spare input then fade it to air', () => {
+  const msgs = P.buildCommand({ type: 'still', still: 3, channel: 8, mode: 'auto' });
+  assert.deepStrictEqual(msgs.map((m) => P.hex(m.bytes)), [
+    P.hex(P.dt1([0x00, 0x07, 0x00], [3])),
+    P.hex(P.dt1([0x00, 0x12, 0x01], [7])),
+    'B0 35 01',
+    'B0 35 00',
+  ]);
+  const cut = P.buildCommand({ type: 'still', still: 1, channel: 6, mode: 'cut' });
+  assert.strictEqual(P.hex(cut[1].bytes), P.hex(P.dt1([0x00, 0x12, 0x00], [5])));
+  const s = P.initialState();
+  s.pgm = 2;
+  P.applyCommand(s, { type: 'still', still: 3, channel: 8, mode: 'auto' });
+  assert.strictEqual(s.pgm, 8);
+  assert.strictEqual(s.stills.returnTo, 2);
+  P.applyCommand(s, { type: 'stillBack', returnTo: 2, mode: 'auto' });
+  assert.strictEqual(s.pgm, 2);
+});
+
+test('still settings are app-only and polled assign is read', () => {
+  const s = P.initialState();
+  assert.deepStrictEqual(P.buildCommand({ type: 'stillSettings', channel: 6 }), []);
+  P.applyCommand(s, { type: 'stillSettings', channel: 6, mode: 'cut', labels: ['Welcome', 'Offering'] });
+  assert.strictEqual(s.stills.channel, 6);
+  assert.strictEqual(s.stills.labels[1], 'Offering');
+  assert.strictEqual(s.stills.labels.length, 8);
+  const reqs = P.pollRequests(s).map(P.hex);
+  assert.ok(reqs[0].includes('00 05 00 00 00 01'));
+  const m = P.parseDT1(P.dt1([0x00, 0x05, 0x00], [4]));
+  P.applyDT1(s, m.addr, m.data);
+  assert.strictEqual(s.stills.assigned, 4);
+});

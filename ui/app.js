@@ -75,6 +75,47 @@
     $('memGrid').appendChild(b);
   }
 
+  for (let n = 1; n <= 8; n++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn mem';
+    b.innerHTML = '<span>' + n + '</span><small></small>';
+    b.dataset.still = n;
+    b.addEventListener('click', () => send({ type: 'still', still: n }));
+    $('stillGrid').appendChild(b);
+  }
+  $('stillBackBtn').addEventListener('click', () => send({ type: 'stillBack' }));
+  $('stillSetBtn').addEventListener('click', () => {
+    const st = state.stills;
+    $('stillChannel').innerHTML = state.labels.map((l, i) => '<option value="' + (i + 1) + '">Input ' + (i + 1) + ' · ' + escapeHtml(l) + '</option>').join('');
+    $('stillChannel').value = String(st.channel);
+    $('stillMode').value = st.mode;
+    const grid = $('stillNames');
+    grid.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+      const l = document.createElement('label');
+      l.textContent = 'Still ' + (i + 1);
+      const input = document.createElement('input');
+      input.maxLength = 16;
+      input.value = st.labels[i] || '';
+      l.appendChild(input);
+      grid.appendChild(l);
+    }
+    $('stillDialog').hidden = false;
+    $('stillChannel').focus();
+  });
+  $('stillCancel').addEventListener('click', () => ($('stillDialog').hidden = true));
+  $('stillForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    send({
+      type: 'stillSettings',
+      channel: Number($('stillChannel').value),
+      mode: $('stillMode').value,
+      labels: Array.from($('stillNames').querySelectorAll('input')).map((i) => i.value),
+    });
+    $('stillDialog').hidden = true;
+  });
+
   function signed(v) {
     return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
   }
@@ -173,7 +214,7 @@
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
-    if (!$('pinDialog').hidden || !$('renameDialog').hidden) return;
+    if (!$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const m = /^Digit([1-8])$/.exec(e.code);
     if (m) {
@@ -234,6 +275,22 @@
     const black = s.fade <= -60;
     $('ftbBtn').textContent = black ? 'Black · tap to fade up' : 'Fade to black';
     $('ftbBtn').setAttribute('aria-pressed', String(black));
+    const st = s.stills;
+    if (st) {
+      const onAir = s.pgm === st.channel && st.assigned >= 1 ? st.assigned : 0;
+      document.querySelectorAll('#stillGrid .btn').forEach((b) => {
+        const n = Number(b.dataset.still);
+        const name = st.labels[n - 1] || '';
+        b.classList.toggle('onair', n === onAir);
+        b.querySelector('small').textContent = n === onAir ? 'ON AIR' : name;
+        b.querySelector('small').hidden = !(name || n === onAir);
+        b.setAttribute('aria-label', 'Put still ' + n + (name ? ' ' + name : '') + ' on air' + (n === onAir ? ', currently on air' : ''));
+        b.title = name ? 'Still ' + n + ': ' + name : 'Still ' + n;
+      });
+      $('stillBackBtn').disabled = s.pgm !== st.channel;
+      $('stillBackBtn').textContent = 'Back to ' + (st.returnTo && st.returnTo !== st.channel ? s.labels[st.returnTo - 1] : 'cameras');
+      $('stillNote').textContent = 'Uses input ' + st.channel + ' (' + s.labels[st.channel - 1] + ') · ' + (st.mode === 'cut' ? 'cut' : 'fade');
+    }
     document.querySelectorAll('#memGrid .btn').forEach((b) => {
       const m = Number(b.dataset.memory);
       const name = (s.memLabels && s.memLabels[m - 1]) || '';
@@ -307,6 +364,7 @@
     const engine = new window.V8Engine({
       labels: info && info.labels,
       memLabels: info && info.memLabels,
+      stills: info && info.stills,
       deviceName: info && info.deviceName,
       onState: (s) => {
         engineState = s;

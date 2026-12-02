@@ -84,6 +84,7 @@
   const COMMAND_TYPES = [
     'pgm', 'pst', 'cut', 'auto', 'transTime', 'transType', 'pinpOn', 'pinpSource',
     'pinpSize', 'pinpPosH', 'pinpPosV', 'pinpShape', 'pinpBorderColor', 'pinpBorderWidth', 'dskOn', 'fade', 'ftb', 'memory', 'label', 'memLabel',
+    'still', 'stillBack', 'stillSettings',
   ];
   const FTB_STEPS = 16;
   const FTB_STEP_MS = 50;
@@ -98,6 +99,21 @@
       { bytes: cc(CC.FADE_RIGHT, 0), delay: 40 },
       { bytes: cc(CC.FADE_LEFT, 1), delay: 40 },
       { bytes: cc(CC.FADE_LEFT, 0), delay: 40 },
+    ];
+  }
+
+  // INPUT ASSIGN for channel 1-8: 00 0(ch-1) 00, value 0 = HDMI, 1-8 = STILL 1-8
+  function inputAssignAddr(ch) {
+    return [0x00, ch - 1, 0x00];
+  }
+
+  /** Put an input on air: hard cut, or via preview + AUTO (fade). */
+  function take(ch, mode) {
+    if (mode === 'cut') return [{ bytes: dt1(ADDR.PGM, [ch - 1]), delay: 150 }];
+    return [
+      { bytes: dt1(ADDR.PST, [ch - 1]), delay: 150 },
+      { bytes: cc(CC.AUTO, 1), delay: 120 },
+      { bytes: cc(CC.AUTO, 0), delay: 60 },
     ];
   }
 
@@ -162,6 +178,18 @@
       }
       case 'memory':
         return [{ bytes: pc(clamp(cmd.memory, 1, 8) - 1) }];
+      case 'still': {
+        // Assign STILL n to the spare input, then take that input to air
+        const ch = clamp(cmd.channel, 1, 8);
+        const msgs = [{ bytes: dt1(inputAssignAddr(ch), [clamp(cmd.still, 1, 8)]) }];
+        return msgs.concat(take(ch, cmd.mode));
+      }
+      case 'stillBack': {
+        const back = clamp(cmd.returnTo, 1, 8);
+        return take(back, cmd.mode);
+      }
+      case 'stillSettings':
+        return [];
       case 'label':
       case 'memLabel':
         return []; // app-only, nothing sent to the switcher
@@ -170,15 +198,16 @@
   }
 
   /** Requests used to read the switcher's current state. */
-  function pollRequests() {
-    return [
+  function pollRequests(state) {
+    const extra = state && state.stills ? [rq1(inputAssignAddr(state.stills.channel), 1)] : [];
+    return extra.concat([
       rq1(ADDR.PGM, 2), // PGM + PST
       rq1(ADDR.TRANS_TIME, 1),
       rq1(ADDR.TRANS_TYPE, 1),
       rq1(pinpAddr(1, 0), 17), // through BORDER WIDTH (10H)
       rq1(pinpAddr(2, 0), 17),
       rq1(ADDR.DSK, 1),
-    ];
+    ]);
   }
 
   /** Parse an incoming DT1 SysEx. Returns { addr, data } or null. */
@@ -210,6 +239,14 @@
     if ((v = at(ADDR.TRANS_TIME)) !== undefined) set(state, 'transTime', v);
     if ((v = at(ADDR.TRANS_TYPE)) !== undefined) set(state, 'transType', v);
     if ((v = at(ADDR.DSK)) !== undefined) set(state.dsk, 'on', v === 1);
+    if (state.stills) {
+      const ch = state.stills.channel;
+      if ((v = at(inputAssignAddr(ch))) !== undefined) {
+        set(state.stills, 'assigned', v);
+        // Still is on air only if its input is on program
+        set(state.stills, 'showing', state.pgm === ch && v >= 1 ? v : 0);
+      }
+    }
     for (const n of [1, 2]) {
       const p = state.pinp[n - 1];
       if ((v = at(pinpAddr(n, PINP.PGM_SW))) !== undefined) set(p, 'on', v === 1);
@@ -248,6 +285,7 @@
       memory: 0,
       labels,
       memLabels: ['', '', '', '', '', '', '', ''],
+      stills: { channel: 8, mode: 'auto', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1 },
     };
   }
 
@@ -274,6 +312,31 @@
       case 'fade': state.fade = clamp(cmd.value, -63, 63); break;
       case 'ftb': state.fade = cmd.on ? -63 : 0; break;
       case 'memory': state.memory = clamp(cmd.memory, 1, 8); break;
+      case 'still': {
+        const st = state.stills;
+        const ch = clamp(cmd.channel, 1, 8);
+        if (state.pgm !== ch) st.returnTo = state.pgm;
+        if (cmd.mode !== 'cut') state.pst = state.pgm;
+        state.pgm = ch;
+        st.assigned = clamp(cmd.still, 1, 8);
+        st.showing = st.assigned;
+        break;
+      }
+      case 'stillBack': {
+        const back = clamp(cmd.returnTo, 1, 8);
+        if (cmd.mode !== 'cut') state.pst = state.pgm;
+        state.pgm = back;
+        state.stills.showing = 0;
+        break;
+      }
+      case 'stillSettings': {
+        const st = state.stills;
+        if (cmd.channel != null) st.channel = clamp(cmd.channel, 1, 8);
+        if (cmd.mode != null) st.mode = cmd.mode === 'cut' ? 'cut' : 'auto';
+        if (Array.isArray(cmd.labels)) st.labels = cmd.labels.slice(0, 8).map((x) => String(x == null ? '' : x).slice(0, 16).trim());
+        while (st.labels.length < 8) st.labels.push('');
+        break;
+      }
       case 'memLabel': {
         const i = clamp(cmd.memory, 1, 8) - 1;
         if (!state.memLabels) state.memLabels = ['', '', '', '', '', '', '', ''];
@@ -310,6 +373,12 @@
       case 'fade': return 'Output fade ' + cmd.value;
       case 'ftb': return cmd.on ? 'Fade to black' : 'Fade up from black';
       case 'memory': return 'Recall memory ' + cmd.memory;
+      case 'still': {
+        const nm = state && state.stills.labels[cmd.still - 1];
+        return 'Still ' + cmd.still + (nm ? ' (' + nm + ')' : '') + ' on air via input ' + cmd.channel + (cmd.mode === 'cut' ? ' (cut)' : ' (fade)');
+      }
+      case 'stillBack': return 'Back to input ' + cmd.returnTo + ' (' + ((state && state.labels[cmd.returnTo - 1]) || 'HDMI ' + cmd.returnTo) + ')';
+      case 'stillSettings': return 'Still image settings changed';
       case 'label': return 'Rename input ' + cmd.input + ' → ' + cmd.name;
       case 'memLabel': return 'Rename memory ' + cmd.memory + ' → ' + (cmd.name || '(no name)');
     }

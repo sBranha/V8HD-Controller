@@ -100,6 +100,13 @@
       </div>
 
       <div class="card">
+        <div class="card-head"><h2>Still images</h2><button class="link-btn" id="stillSetBtn" type="button">Settings…</button></div>
+        <div class="mem-grid" id="stillGrid"></div>
+        <button class="btn" id="stillBackBtn" type="button">Back to cameras</button>
+        <p class="hint" id="stillNote"></p>
+      </div>
+
+      <div class="card">
         <div class="card-head"><h2>Memories</h2><button class="link-btn" id="renameMemBtn" type="button">Rename…</button></div>
         <div class="mem-grid" id="memGrid"></div>
       </div>
@@ -134,6 +141,23 @@
     <div class="rename-grid" id="renameGrid"></div>
     <div class="dialog-actions">
       <button class="btn" type="button" id="renameCancel">Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="stillDialog" hidden>
+  <form class="dialog" id="stillForm">
+    <h2>Still image settings</h2>
+    <p>The app shows a still by assigning it to one input button and switching that input to air. Pick an input with <b>no camera</b> on it: whatever is on it is replaced by the still.</p>
+    <div class="form-row">
+      <label class="field">Input used for stills<select id="stillChannel"></select></label>
+      <label class="field">How it goes on air<select id="stillMode"><option value="auto">Fade (AUTO)</option><option value="cut">Cut</option></select></label>
+    </div>
+    <p class="hint">Names for the still images stored in the switcher:</p>
+    <div class="rename-grid" id="stillNames"></div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="stillCancel">Cancel</button>
       <button class="btn primary" type="submit">Save</button>
     </div>
   </form>

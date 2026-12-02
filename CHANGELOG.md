@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (2026-12-01)
+
+- Still images: one tap puts still 1–8 on air through a spare input (fade or cut), with Back to camera; names for stills
+
 ## 1.1.4 (2026-12-01)
 
 - Memory buttons show a big number that fits the button, with an optional name underneath

@@ -39,6 +39,7 @@ function loadSettings() {
     startAtLogin: true,
     labels: null,
     memLabels: null,
+    stills: null,
     deviceName: '',
     demo: false,
     lastRemote: null,
@@ -274,6 +275,7 @@ ipcMain.handle('host:info', (e) => {
     name: settings.hostName,
     labels: settings.labels,
     memLabels: settings.memLabels,
+    stills: settings.stills,
     deviceName: settings.deviceName,
     demo: settings.demo,
     port: activePort,
@@ -316,6 +318,18 @@ ipcMain.on('host:state', (e, state) => {
   if (Array.isArray(state.memLabels) && JSON.stringify(state.memLabels) !== JSON.stringify(settings.memLabels)) {
     settings.memLabels = state.memLabels.slice(0, 8).map((s) => String(s).slice(0, 16));
     dirty = true;
+  }
+  if (state.stills) {
+    const keep = {
+      channel: Number(state.stills.channel) || 8,
+      mode: state.stills.mode === 'cut' ? 'cut' : 'auto',
+      labels: (state.stills.labels || []).slice(0, 8).map((x) => String(x).slice(0, 16)),
+      returnTo: Number(state.stills.returnTo) || 1,
+    };
+    if (JSON.stringify(keep) !== JSON.stringify(settings.stills)) {
+      settings.stills = keep;
+      dirty = true;
+    }
   }
   if (typeof state.demo === 'boolean' && state.demo !== settings.demo) {
     settings.demo = state.demo;

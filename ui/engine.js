@@ -15,6 +15,7 @@
       this.state = P.initialState();
       if (opts.labels && opts.labels.length === 8) this.state.labels = opts.labels.slice();
       if (opts.memLabels && opts.memLabels.length === 8) this.state.memLabels = opts.memLabels.slice();
+      if (opts.stills) Object.assign(this.state.stills, opts.stills, { assigned: 0, showing: 0 });
       this.access = null;
       this.output = null;
       this.input = null;
@@ -119,6 +120,14 @@
     /** Run an app command from this computer or a remote. */
     execute(cmd, source) {
       if (cmd && cmd.type === 'ftb') cmd = Object.assign({}, cmd, { from: this.state.fade });
+      if (cmd && (cmd.type === 'still' || cmd.type === 'stillBack')) {
+        const st = this.state.stills;
+        cmd = Object.assign({}, cmd, { channel: st.channel, mode: st.mode, returnTo: st.returnTo });
+        if (cmd.type === 'stillBack' && cmd.returnTo === st.channel) {
+          this.log('error', 'No camera to go back to yet.', source);
+          return;
+        }
+      }
       const msgs = P.buildCommand(cmd);
       if (msgs === null) {
         this.log('error', 'Ignored unknown command', source);
@@ -126,7 +135,7 @@
       }
       const text = P.describe(cmd, this.state);
       P.applyCommand(this.state, cmd);
-      if (cmd.type === 'label' || cmd.type === 'memLabel') {
+      if (cmd.type === 'label' || cmd.type === 'memLabel' || cmd.type === 'stillSettings') {
         this.log('info', text, source);
         this.emit();
         return;
@@ -155,7 +164,7 @@
     poll() {
       if (!this.output || this.state.demo) return;
       this.queue = this.queue.then(async () => {
-        for (const req of P.pollRequests()) {
+        for (const req of P.pollRequests(this.state)) {
           await wait(25);
           this.send(req);
         }

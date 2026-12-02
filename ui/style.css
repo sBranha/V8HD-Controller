@@ -128,3 +128,7 @@ select { background: var(--raised); border: 1px solid var(--line2); border-radiu
 .ftb[aria-pressed=true] { background: #2b1515; border-color: #ff5a5a; color: #ffb4b4; animation: ftbPulse 1.6s ease-in-out infinite; }
 @keyframes ftbPulse { 50% { border-color: #6b2525; } }
 @media (prefers-reduced-motion: reduce) { .ftb[aria-pressed=true] { animation: none; } }
+
+.mem-grid .btn.mem.onair { background: var(--red); border-color: #ff6b6b; color: #fff; }
+.mem-grid .btn.mem.onair small { color: #fff; font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
