@@ -80,7 +80,8 @@ test('incoming DT1 updates state', () => {
   const pinp = P.dt1([0x00, 0x0d, 0x00], [1, 0, 3, 0].concat(P.to14(-250), P.to14(100), P.to14(500)));
   const pp = P.parseDT1(pinp);
   P.applyDT1(s, pp.addr, pp.data);
-  assert.deepStrictEqual(s.pinp[0], { on: true, source: 3, size: 50, posH: -25, posV: 10 });
+  const { on, source, size, posH, posV } = s.pinp[0];
+  assert.deepStrictEqual({ on, source, size, posH, posV }, { on: true, source: 3, size: 50, posH: -25, posV: 10 });
 });
 
 test('DT1 with a bad checksum is ignored', () => {
@@ -110,4 +111,18 @@ test('fade to black ramps the left knob to full, and back up', () => {
   const s = P.initialState();
   P.applyCommand(s, { type: 'ftb', on: true });
   assert.strictEqual(s.fade, -63);
+});
+
+test('PinP shape and border use addresses 0E, 0F, 10', () => {
+  assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpShape', n: 1, value: 1 })[0].bytes.slice(8, 12)), '00 0D 0E 01');
+  assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpBorderColor', n: 2, value: 8 })[0].bytes.slice(8, 12)), '00 0E 0F 08');
+  assert.strictEqual(P.hex(P.buildCommand({ type: 'pinpBorderWidth', n: 1, value: 20 })[0].bytes.slice(8, 12)), '00 0D 10 0E');
+  const s = P.initialState();
+  const data = new Array(17).fill(0);
+  data[0x0e] = 2; data[0x0f] = 8; data[0x10] = 5;
+  const m = P.parseDT1(P.dt1([0x00, 0x0d, 0x00], data));
+  P.applyDT1(s, m.addr, m.data);
+  assert.strictEqual(s.pinp[0].shape, 2);
+  assert.strictEqual(s.pinp[0].borderColor, 8);
+  assert.strictEqual(s.pinp[0].borderWidth, 5);
 });

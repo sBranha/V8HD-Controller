@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-12-01)
+
+- PinP shape (rectangle, circle, diamond), border color or soft edge, and border width, controlled from the app
+
 ## 1.1.2 (2026-12-01)
 
 - Fix: fading back up from black (and "Back to normal") now clears the fade on the switcher without touching the knob

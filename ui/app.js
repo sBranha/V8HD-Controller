@@ -32,6 +32,10 @@
   buildBus('pgmRow', 'pgm');
   buildBus('pstRow', 'pst');
 
+  function options(list) {
+    return list.map((s, i) => '<option value="' + i + '">' + s + '</option>').join('');
+  }
+
   function sourceOptions() {
     return P.SOURCES.map((s, i) => '<option value="' + i + '">' + s + '</option>').join('');
   }
@@ -44,10 +48,18 @@
       '<label class="field">Source<select id="pinpSrc' + n + '">' + sourceOptions() + '</select></label>' +
       '<label class="field"><span>Size · <b id="pinpSizeL' + n + '"></b></span><input type="range" min="10" max="100" id="pinpSize' + n + '"></label>' +
       '<label class="field"><span>Position H · <b id="pinpPosHL' + n + '"></b></span><input type="range" min="-50" max="50" id="pinpPosH' + n + '"></label>' +
-      '<label class="field"><span>Position V · <b id="pinpPosVL' + n + '"></b></span><input type="range" min="-50" max="50" id="pinpPosV' + n + '"></label>';
+      '<label class="field"><span>Position V · <b id="pinpPosVL' + n + '"></b></span><input type="range" min="-50" max="50" id="pinpPosV' + n + '"></label>' +
+      '<div class="form-row">' +
+      '<label class="field">Shape<select id="pinpShape' + n + '">' + options(P.SHAPES) + '</select></label>' +
+      '<label class="field">Border<select id="pinpBorder' + n + '">' + options(P.BORDER_COLORS) + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Border width · <b id="pinpBWL' + n + '"></b></span><input type="range" min="0" max="14" id="pinpBW' + n + '"></label>';
     $('pinpWrap').appendChild(card);
     $('pinpOn' + n).addEventListener('click', () => send({ type: 'pinpOn', n, on: !state.pinp[n - 1].on }));
     $('pinpSrc' + n).addEventListener('change', (e) => send({ type: 'pinpSource', n, source: Number(e.target.value) }));
+    $('pinpShape' + n).addEventListener('change', (e) => send({ type: 'pinpShape', n, value: Number(e.target.value) }));
+    $('pinpBorder' + n).addEventListener('change', (e) => send({ type: 'pinpBorderColor', n, value: Number(e.target.value) }));
+    slider('pinpBW' + n, (v) => send({ type: 'pinpBorderWidth', n, value: v }), (v) => ($('pinpBWL' + n).textContent = v === 0 ? 'None' : v));
     slider('pinpSize' + n, (v) => send({ type: 'pinpSize', n, value: v }), (v) => ($('pinpSizeL' + n).textContent = v + '%'));
     slider('pinpPosH' + n, (v) => send({ type: 'pinpPosH', n, value: v }), (v) => ($('pinpPosHL' + n).textContent = signed(v) + '%'));
     slider('pinpPosV' + n, (v) => send({ type: 'pinpPosV', n, value: v }), (v) => ($('pinpPosVL' + n).textContent = signed(v) + '%'));
@@ -194,6 +206,9 @@
       btn.classList.toggle('on', p.on);
       btn.setAttribute('aria-pressed', String(p.on));
       if (document.activeElement !== $('pinpSrc' + n)) $('pinpSrc' + n).value = String(p.source);
+      if (document.activeElement !== $('pinpShape' + n) && p.shape != null) $('pinpShape' + n).value = String(p.shape);
+      if (document.activeElement !== $('pinpBorder' + n) && p.borderColor != null) $('pinpBorder' + n).value = String(p.borderColor);
+      if (p.borderWidth != null) setSlider('pinpBW' + n, p.borderWidth, (v) => ($('pinpBWL' + n).textContent = v === 0 ? 'None' : v));
       setSlider('pinpSize' + n, p.size, (v) => ($('pinpSizeL' + n).textContent = v + '%'));
       setSlider('pinpPosH' + n, p.posH, (v) => ($('pinpPosHL' + n).textContent = signed(v) + '%'));
       setSlider('pinpPosV' + n, p.posV, (v) => ($('pinpPosVL' + n).textContent = signed(v) + '%'));

@@ -26,7 +26,9 @@
   };
   // PinP 1 block = 00 0D xx, PinP 2 block = 00 0E xx
   const PINP_BLOCK = [0x0d, 0x0e];
-  const PINP = { PGM_SW: 0x00, SOURCE: 0x02, POS_H: 0x04, POS_V: 0x06, SIZE: 0x08 };
+  const PINP = { PGM_SW: 0x00, SOURCE: 0x02, POS_H: 0x04, POS_V: 0x06, SIZE: 0x08, SHAPE: 0x0e, BORDER_COLOR: 0x0f, BORDER_WIDTH: 0x10 };
+  const SHAPES = ['Rectangle', 'Circle', 'Diamond'];
+  const BORDER_COLORS = ['White', 'Yellow', 'Cyan', 'Green', 'Magenta', 'Red', 'Blue', 'Black', 'Soft edge'];
 
   const CC = { CUT: 52, AUTO: 53, FADE_LEFT: 34, FADE_RIGHT: 35 };
 
@@ -81,7 +83,7 @@
 
   const COMMAND_TYPES = [
     'pgm', 'pst', 'cut', 'auto', 'transTime', 'transType', 'pinpOn', 'pinpSource',
-    'pinpSize', 'pinpPosH', 'pinpPosV', 'dskOn', 'fade', 'ftb', 'memory', 'label',
+    'pinpSize', 'pinpPosH', 'pinpPosV', 'pinpShape', 'pinpBorderColor', 'pinpBorderWidth', 'dskOn', 'fade', 'ftb', 'memory', 'label',
   ];
   const FTB_STEPS = 16;
   const FTB_STEP_MS = 50;
@@ -130,6 +132,12 @@
         return [{ bytes: dt1(pinpAddr(n, PINP.POS_H), to14(clamp(cmd.value, -50, 50) * 10)) }];
       case 'pinpPosV':
         return [{ bytes: dt1(pinpAddr(n, PINP.POS_V), to14(clamp(cmd.value, -50, 50) * 10)) }];
+      case 'pinpShape':
+        return [{ bytes: dt1(pinpAddr(n, PINP.SHAPE), [clamp(cmd.value, 0, 2)]) }];
+      case 'pinpBorderColor':
+        return [{ bytes: dt1(pinpAddr(n, PINP.BORDER_COLOR), [clamp(cmd.value, 0, 8)]) }];
+      case 'pinpBorderWidth':
+        return [{ bytes: dt1(pinpAddr(n, PINP.BORDER_WIDTH), [clamp(cmd.value, 0, 14)]) }];
       case 'dskOn':
         return [{ bytes: dt1(ADDR.DSK, [cmd.on ? 1 : 0]) }];
       case 'fade': {
@@ -166,8 +174,8 @@
       rq1(ADDR.PGM, 2), // PGM + PST
       rq1(ADDR.TRANS_TIME, 1),
       rq1(ADDR.TRANS_TYPE, 1),
-      rq1(pinpAddr(1, 0), 10),
-      rq1(pinpAddr(2, 0), 10),
+      rq1(pinpAddr(1, 0), 17), // through BORDER WIDTH (10H)
+      rq1(pinpAddr(2, 0), 17),
       rq1(ADDR.DSK, 1),
     ];
   }
@@ -205,6 +213,9 @@
       const p = state.pinp[n - 1];
       if ((v = at(pinpAddr(n, PINP.PGM_SW))) !== undefined) set(p, 'on', v === 1);
       if ((v = at(pinpAddr(n, PINP.SOURCE))) !== undefined) set(p, 'source', v);
+      if ((v = at(pinpAddr(n, PINP.SHAPE))) !== undefined) set(p, 'shape', v);
+      if ((v = at(pinpAddr(n, PINP.BORDER_COLOR))) !== undefined) set(p, 'borderColor', v);
+      if ((v = at(pinpAddr(n, PINP.BORDER_WIDTH))) !== undefined) set(p, 'borderWidth', v);
       const two = (off, scale) => {
         const hi = at(pinpAddr(n, off));
         const lo = at(pinpAddr(n, off + 1));
@@ -228,8 +239,8 @@
       transTime: 10,
       transType: 0,
       pinp: [
-        { on: false, source: 2, size: 35, posH: 30, posV: -25 },
-        { on: false, source: 8, size: 20, posH: -40, posV: 40 },
+        { on: false, source: 2, size: 35, posH: 30, posV: -25, shape: 0, borderColor: 0, borderWidth: 0 },
+        { on: false, source: 8, size: 20, posH: -40, posV: 40, shape: 0, borderColor: 0, borderWidth: 0 },
       ],
       dsk: { on: false },
       fade: 0,
@@ -254,6 +265,9 @@
       case 'pinpSize': p.size = clamp(cmd.value, 10, 100); break;
       case 'pinpPosH': p.posH = clamp(cmd.value, -50, 50); break;
       case 'pinpPosV': p.posV = clamp(cmd.value, -50, 50); break;
+      case 'pinpShape': p.shape = clamp(cmd.value, 0, 2); break;
+      case 'pinpBorderColor': p.borderColor = clamp(cmd.value, 0, 8); break;
+      case 'pinpBorderWidth': p.borderWidth = clamp(cmd.value, 0, 14); break;
       case 'dskOn': state.dsk.on = !!cmd.on; break;
       case 'fade': state.fade = clamp(cmd.value, -63, 63); break;
       case 'ftb': state.fade = cmd.on ? -63 : 0; break;
@@ -281,6 +295,9 @@
       case 'pinpSize': return 'PinP ' + (cmd.n || 1) + ' size ' + cmd.value + '%';
       case 'pinpPosH': return 'PinP ' + (cmd.n || 1) + ' position H ' + cmd.value + '%';
       case 'pinpPosV': return 'PinP ' + (cmd.n || 1) + ' position V ' + cmd.value + '%';
+      case 'pinpShape': return 'PinP ' + (cmd.n || 1) + ' shape ' + SHAPES[cmd.value];
+      case 'pinpBorderColor': return 'PinP ' + (cmd.n || 1) + ' border ' + BORDER_COLORS[cmd.value];
+      case 'pinpBorderWidth': return 'PinP ' + (cmd.n || 1) + ' border width ' + cmd.value;
       case 'dskOn': return 'DSK' + (cmd.on ? ' ON' : ' OFF');
       case 'fade': return 'Output fade ' + cmd.value;
       case 'ftb': return cmd.on ? 'Fade to black' : 'Fade up from black';
@@ -295,7 +312,7 @@
   }
 
   return {
-    HEADER, ADDR, PINP, CC, SOURCES, COMMAND_TYPES,
+    HEADER, ADDR, PINP, CC, SOURCES, SHAPES, BORDER_COLORS, COMMAND_TYPES,
     checksum, dt1, rq1, to14, from14, cc, pc,
     buildCommand, pollRequests, parseDT1, applyDT1, applyCommand,
     initialState, describe, hex, clamp,
