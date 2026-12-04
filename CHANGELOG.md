@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.4 (2026-12-03)
+
+- Windows all-users installs: the PowerShell RunAs prompt never appeared on a test PC, so open the installer with shell.openPath (like a double-click) while the app is in front, then quit. Per-user installs: silent /S /currentuser.
+
 ## 1.5.3 (2026-12-03)
 
 - Test release for the in-app updater (no other changes).

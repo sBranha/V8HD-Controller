@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.5.3
+Version 1.5.4
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 

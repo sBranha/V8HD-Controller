@@ -119,23 +119,23 @@ function createUpdater({ onState, beforeInstall }) {
     if (state.state !== 'ready' || !file) return { ok: false };
     if (beforeInstall) beforeInstall();
     if (process.platform === 'win32') {
-      // Installed "for all users" (Program Files)? Then Windows has to approve the update (the usual
-      // "Allow this app to make changes?" box). Ask for it properly; if the answer is No, open the app again.
-      const exe = process.execPath;
-      const needAdmin = !canWriteHere(path.dirname(exe));
-      const q = (x) => "'" + String(x).replace(/'/g, "''") + "'";
-      const args = ['/S', '--force-run', needAdmin ? '/allusers' : '/currentuser'].map(q).join(',');
-      const script = needAdmin
-        ? 'try { Start-Process -FilePath ' + q(file) + ' -ArgumentList ' + args + ' -Verb RunAs -ErrorAction Stop } catch { Start-Process -FilePath ' + q(exe) + ' }'
-        : 'Start-Process -FilePath ' + q(file) + ' -ArgumentList ' + args;
+      // Installed "for all users" (Program Files): Windows has to approve the update. Open the installer
+      // exactly as a double-click would, while this app is still in front, so Windows' permission box and
+      // the installer window come up where they can be seen. Installed just for this user: install silently.
+      const needAdmin = !canWriteHere(path.dirname(process.execPath));
+      if (needAdmin) {
+        const err = await shell.openPath(file);
+        if (err) {
+          set({ state: 'error', error: 'could not open the installer (' + err + ')', version: found && found.version });
+          return { ok: false };
+        }
+        setTimeout(() => app.quit(), 1500);
+        return { ok: true, needAdmin };
+      }
       const ok = await new Promise((resolve) => {
         let child;
         try {
-          child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], {
-            detached: true,
-            stdio: 'ignore',
-            windowsHide: true,
-          });
+          child = spawn(file, ['/S', '--force-run', '/currentuser'], { detached: true, stdio: 'ignore' });
         } catch (e) {
           return resolve(false);
         }
@@ -147,7 +147,7 @@ function createUpdater({ onState, beforeInstall }) {
         return { ok: false };
       }
       setTimeout(() => app.quit(), 300);
-      return { ok: true, needAdmin };
+      return { ok: true };
     }
     if (process.platform === 'darwin') {
       const appPath = macAppPath();

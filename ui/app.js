@@ -815,7 +815,7 @@
         $('updGo').addEventListener('click', () => {
           bar.innerHTML =
             '<span class="grow">Closing and installing the update… the app will open again by itself.' +
-            (u.platform === 'win32' ? ' If Windows asks <b>“Do you want to allow this app to make changes?”</b>, click <b>Yes</b>.' : '') +
+            (u.platform === 'win32' ? ' If Windows asks <b>“Do you want to allow this app to make changes?”</b>, click <b>Yes</b>, then click through the installer (<b>Next</b>, <b>Install</b>, <b>Finish</b>).' : '') +
             '</span>';
           app.installUpdate();
         });

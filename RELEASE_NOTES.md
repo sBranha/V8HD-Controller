@@ -1,3 +1,5 @@
+**Fixed in 1.5.4:** on Windows, when the app is installed for all users, **Restart and update** now opens the normal installer: click **Yes** when Windows asks, then **Next**, **Install** and **Finish**. Installed just for you, updates still install by themselves.
+
 **1.5.3:** small update to check that updates install by themselves on Windows and Mac.
 
 **Fixed in 1.5.2:** updates on Windows now ask for permission when the app is installed for all users (Windows shows "Do you want to allow this app to make changes?": click **Yes**). Before, the update could stop without saying anything.
