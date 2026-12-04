@@ -1,3 +1,10 @@
+**New in 1.5.0**
+- **PTZ cameras:** move PTZOptics cameras from the V-8HD Controller: arrow pad, zoom, focus (auto or manual), 8 presets (tap to go, hold to save), auto-tracking on/off for Move SE and Move cameras, and the keyboard arrow keys. Add cameras with **Edit cameras…**; phones and other computers can move them too.
+- **Updates by themselves:** the app checks for new versions and downloads them in the background. A green bar says **Restart and update**; nothing restarts until you press it. The bottom of the screen has **Check for updates**. Phones ask **Update?** when the app opens, and remote computers load the new screens from the booth computer by themselves.
+- **New app icon** on Windows, Mac and Android.
+
+Updates from 1.4.3 and older have to be installed by hand one last time.
+
 **Download:** `V8HD-Controller-Setup-*.exe` for Windows, `V8HD-Controller-*.dmg` for Mac (Intel and Apple Silicon), `V8HD-Controller-Android-*.apk` for Android phones and tablets (remote control over Wi-Fi).
 
 First launch warnings (the app isn't signed with a paid certificate):

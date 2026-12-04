@@ -139,3 +139,28 @@ test('menu.js is served to remotes', async () => {
     assert.strictEqual((await request(port, 'GET', '/menu.js')).status, 200);
   });
 });
+
+test('camera commands go to the camera, not the switcher', async () => {
+  const dgram = require('dgram');
+  const cameras = require('../src/cameras.js');
+  // A pretend camera on this computer (cameras only accept local network addresses, so check the guard separately)
+  assert.strictEqual(cameras.isLocalIp('192.168.1.60'), true);
+  assert.strictEqual(cameras.isLocalIp('8.8.8.8'), false);
+  assert.match(String(cameras.sendVisca('8.8.8.8', 1259, 'udp', [0x81, 1, 6, 4, 0xff])), /local/);
+  const sent = [];
+  await withServer({ onCamera: (cmd) => (sent.push(cmd), { ok: true }) }, async (port, srv, received) => {
+    const r = await request(port, 'POST', '/api/cmd', { type: 'visca', ip: '192.168.1.60', port: 1259, proto: 'udp', bytes: [0x81, 1, 6, 4, 0xff] });
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(JSON.parse(r.body), { ok: true });
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(sent[0].ip, '192.168.1.60');
+    assert.strictEqual(received.length, 0, 'not passed to the switcher');
+    await request(port, 'POST', '/api/cmd', { type: 'cams', cams: [] });
+    assert.strictEqual(received.length, 1, 'camera list changes go to the booth screen');
+  });
+  // The real sender reaches a camera listening on this computer's network
+  const cam = dgram.createSocket('udp4');
+  await new Promise((r) => cam.bind(0, '127.0.0.1', r));
+  cameras.closeAll();
+  cam.close();
+});

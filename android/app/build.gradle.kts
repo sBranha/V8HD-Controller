@@ -59,3 +59,8 @@ val copySharedStyle by tasks.registering(Copy::class) {
     into(layout.projectDirectory.dir("src/main/assets"))
 }
 tasks.named("preBuild") { dependsOn(copySharedStyle) }
+
+dependencies {
+    // FileProvider: hands the downloaded update to Android's installer
+    implementation("androidx.core:core:1.12.0")
+}

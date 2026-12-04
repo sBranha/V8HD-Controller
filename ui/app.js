@@ -209,7 +209,7 @@
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
-    if (!$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden || !$('menuPanel').hidden) return;
+    if (!$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden || !$('menuPanel').hidden || !$('camDialog').hidden) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const m = /^Digit([1-8])$/.exec(e.code);
     if (m) {
@@ -389,6 +389,7 @@
   // ---------- render ----------
   function render() {
     const s = state;
+    ptz.render(s);
     document.querySelectorAll('#pgmRow .src').forEach((b) => {
       const i = Number(b.dataset.input);
       b.classList.toggle('pgm', s.pgm === i);
@@ -503,8 +504,20 @@
   }
 
   function send(cmd) {
+    // On the booth computer, camera commands go straight to the cameras (no switcher involved)
+    if (mode === 'host' && cmd && (cmd.type === 'visca' || cmd.type === 'camhttp')) {
+      if (app && app.camera) app.camera(cmd);
+      return;
+    }
     if (transport) transport.send(cmd);
   }
+
+  const ptz = window.V8Ptz.create({
+    card: $('ptzCard'),
+    dialog: $('camDialog'),
+    send: (cmd) => send(cmd),
+    blocked: () => !$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden || !$('menuPanel').hidden,
+  });
 
   // ---------- host: talk to the switcher directly ----------
   async function startHost() {
@@ -521,6 +534,8 @@
     const engine = new window.V8Engine({
       labels: info && info.labels,
       memLabels: info && info.memLabels,
+      cams: info && info.cams,
+      camPresets: info && info.camPresets,
       stills: info && info.stills,
       fixStillInput: !!(info && info.fixStillInput),
       onStillInputFixed: () => app && app.stillInputFixed && app.stillInputFixed(),
@@ -753,6 +768,57 @@
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- updates (desktop app): a bar under the top bar when a new version is ready ----------
+  if (app && app.onUpdate) {
+    let upd = {};
+    let later = '';
+    const text = (u) =>
+      ({
+        checking: 'Checking for updates…',
+        none: 'You have the newest version.',
+        downloading: 'Downloading ' + u.version + '… ' + (u.percent || 0) + '%',
+        ready: 'Version ' + u.version + ' is ready to install.',
+        error: 'Could not check for updates (' + (u.error || 'no internet?') + ').',
+      }[u.state] || '');
+    const drawUpd = () => {
+      const bar = $('updbar');
+      const u = upd;
+      const show = (u.state === 'ready' && later !== u.version) || u.state === 'downloading';
+      bar.hidden = !show;
+      bar.className = 'updbar' + (u.state === 'ready' ? ' ready' : '');
+      if (show && u.state === 'ready') {
+        bar.innerHTML =
+          '<span class="grow"><b>Update ready:</b> V-8HD Controller ' + escapeHtml(u.version) + ' (you have ' + escapeHtml(u.current || '') + '). It takes about a minute and the app opens again by itself.</span>' +
+          '<button class="btn go" type="button" id="updGo">Restart and update</button><button class="btn" type="button" id="updLater">Later</button>';
+        $('updGo').addEventListener('click', () => {
+          bar.innerHTML = '<span class="grow">Closing and installing the update… the app will open again by itself.</span>';
+          app.installUpdate();
+        });
+        $('updLater').addEventListener('click', () => {
+          later = u.version;
+          drawUpd();
+        });
+      } else if (show) {
+        bar.innerHTML = '<span class="grow">Downloading V-8HD Controller ' + escapeHtml(u.version) + ' in the background…</span><span class="bar"><i></i></span><span>' + (u.percent || 0) + '%</span>';
+        bar.querySelector('.bar i').style.width = (u.percent || 0) + '%';
+      }
+      $('updFoot').hidden = false;
+      $('updText').textContent = (u.current ? 'v' + u.current + ' · ' : '') + text(u);
+      $('updCheck').disabled = u.state === 'checking' || u.state === 'downloading';
+    };
+    const setUpd = (st) => {
+      if (!st) return;
+      upd = st;
+      drawUpd();
+    };
+    app.onUpdate(setUpd);
+    app.getUpdate().then(setUpd);
+    $('updCheck').addEventListener('click', () => {
+      setUpd(Object.assign({}, upd, { state: 'checking' }));
+      app.checkUpdate().then(setUpd);
+    });
   }
 
   render();

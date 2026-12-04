@@ -35,6 +35,7 @@
   </header>
 
   <div class="banner" id="banner" hidden></div>
+  <div class="updbar" id="updbar" role="status" aria-live="polite" hidden></div>
 
   <main class="main">
     <section class="left">
@@ -85,6 +86,8 @@
         <button class="link-btn" id="renameBtn" type="button">Rename inputs…</button>
       </div>
 
+      <div class="card ptz-card" id="ptzCard"></div>
+
       <div class="row-wrap" id="pinpWrap"></div>
     </section>
 
@@ -122,6 +125,7 @@
   <footer class="foot">
     <span>Shortcuts: 1–8 preview · Shift+1–8 program · Space cut · Enter auto · B fade to black</span>
     <span id="netInfo"></span>
+    <span class="upd-foot" id="updFoot" hidden><span id="updText"></span> <button class="link-btn" id="updCheck" type="button">Check for updates</button></span>
   </footer>
 </div>
 
@@ -159,6 +163,20 @@
   </form>
 </div>
 
+<div class="overlay" id="camDialog" hidden>
+  <form class="dialog wide" id="camForm">
+    <h2>PTZ cameras</h2>
+    <p>The booth computer sends the commands straight to each camera. PTZOptics cameras: use UDP 1259 unless you changed it. Saved for every computer and phone.</p>
+    <div class="cam-list" data-camlist></div>
+    <button class="btn" type="button" data-add>+ Add a camera</button>
+    <p class="error" data-err hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-cancel>Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
 <div class="menu-overlay" id="menuPanel" hidden>
   <div class="menu-shell" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <div class="menu-top">
@@ -180,6 +198,7 @@
 <script src="menu.js"></script>
 <script src="engine.js"></script>
 <script src="video.js"></script>
+<script src="ptz.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

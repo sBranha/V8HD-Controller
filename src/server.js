@@ -147,6 +147,12 @@ function createServer(opts) {
         }
         if (!cmd || typeof cmd.type !== 'string') return send(res, 400, { error: 'bad command' });
         const ip = (req.socket.remoteAddress || '').replace('::ffff:', '');
+        if ((cmd.type === 'visca' || cmd.type === 'camhttp') && opts.onCamera) {
+          return Promise.resolve(opts.onCamera(cmd)).then(
+            (r) => send(res, 200, r || { ok: true }),
+            () => send(res, 200, { ok: false })
+          );
+        }
         opts.onCommand(cmd, ip);
         send(res, 200, { ok: true });
       });

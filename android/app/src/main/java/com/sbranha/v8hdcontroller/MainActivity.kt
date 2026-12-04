@@ -2,6 +2,14 @@ package com.sbranha.v8hdcontroller
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.ProgressDialog
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
 import android.content.Context
 import android.graphics.Color
 import android.net.wifi.WifiManager
@@ -43,6 +51,8 @@ class MainActivity : Activity() {
     private var socket: DatagramSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     @Volatile private var running = false
+    private var pendingApk: File? = null
+    private var updateChecked = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -235,6 +245,134 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------- In-app updates ----------
+    // Every GitHub release has the PC, Mac and phone files with one version number.
+    // The phone checks when the app opens; the control screens themselves come from the booth computer.
+
+    override fun onResume() {
+        super.onResume()
+        if (!updateChecked) {
+            updateChecked = true
+            main.postDelayed({ checkForUpdate() }, 4000)
+        }
+        val apk = pendingApk
+        if (apk != null && packageManager.canRequestPackageInstalls()) {
+            pendingApk = null
+            installApk(apk)
+        }
+    }
+
+    private fun versionParts(v: String): List<Int>? =
+        Regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)").find(v.trim())?.groupValues?.drop(1)?.map { it.toInt() }
+
+    private fun isNewer(latest: String, current: String): Boolean {
+        val a = versionParts(latest) ?: return false
+        val b = versionParts(current) ?: return false
+        for (i in 0..2) if (a[i] != b[i]) return a[i] > b[i]
+        return false
+    }
+
+    private fun checkForUpdate() = thread {
+        try {
+            val c = URL(LATEST_URL).openConnection() as HttpURLConnection
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "V8HD-Controller-Android")
+            c.connectTimeout = 8000
+            c.readTimeout = 8000
+            if (c.responseCode != 200) return@thread
+            val rel = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            if (rel.optBoolean("draft") || rel.optBoolean("prerelease")) return@thread
+            val latest = rel.optString("tag_name").removePrefix("v")
+            val current = packageManager.getPackageInfo(packageName, 0).versionName ?: return@thread
+            if (!isNewer(latest, current)) return@thread
+            val assets = rel.optJSONArray("assets") ?: return@thread
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (Regex("^V8HD-Controller-Android-.*\\.apk$").matches(a.optString("name")) && a.optString("state", "uploaded") == "uploaded") {
+                    val url = a.optString("browser_download_url")
+                    val size = a.optLong("size", 0L)
+                    main.post { askToUpdate(latest, current, url, size) }
+                    return@thread
+                }
+            }
+        } catch (e: Exception) {
+            // No internet or GitHub unreachable: try again next time the app opens
+        }
+    }
+
+    private fun askToUpdate(latest: String, current: String, url: String, size: Long) {
+        if (isFinishing) return
+        AlertDialog.Builder(this)
+            .setTitle("Update available")
+            .setMessage("V-8HD Controller $latest is ready (you have $current).\n\nUpdate the phone app now?")
+            .setPositiveButton("Update") { _, _ -> downloadUpdate(latest, url, size) }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun downloadUpdate(latest: String, url: String, size: Long) {
+        val dlg = ProgressDialog(this).apply {
+            setTitle("Downloading $latest")
+            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+            max = 100
+            setCancelable(false)
+            show()
+        }
+        thread {
+            try {
+                val dir = File(cacheDir, "updates").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val file = File(dir, "V8HD-Controller-$latest.apk")
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.instanceFollowRedirects = true
+                c.setRequestProperty("User-Agent", "V8HD-Controller-Android")
+                c.connectTimeout = 15000
+                c.readTimeout = 30000
+                val total = if (size > 0) size else c.contentLengthLong
+                var got = 0L
+                c.inputStream.use { input ->
+                    file.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            got += n
+                            if (total > 0) main.post { dlg.progress = (got * 100 / total).toInt() }
+                        }
+                    }
+                }
+                if (size > 0 && file.length() != size) throw Exception("incomplete")
+                main.post {
+                    dlg.dismiss()
+                    installApk(file)
+                }
+            } catch (e: Exception) {
+                main.post {
+                    dlg.dismiss()
+                    Toast.makeText(this, "Update download failed. Check the Wi-Fi and try again.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun installApk(file: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            // Android asks once: allow V-8HD Controller to install updates, then come back
+            pendingApk = file
+            Toast.makeText(this, "Turn on “Allow from this source”, then press Back.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (!onPicker) showPicker("") else super.onBackPressed()
@@ -250,5 +388,6 @@ class MainActivity : Activity() {
 
     companion object {
         const val DISCOVERY_PORT = 47823
+        const val LATEST_URL = "https://api.github.com/repos/sBranha/V8HD-Controller/releases/latest"
     }
 }

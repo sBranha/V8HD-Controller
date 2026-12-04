@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E2A44"/><stop offset="1" stop-color="#0E1220"/></linearGradient>
+    <linearGradient id="bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E97FF"/><stop offset="1" stop-color="#3E68F0"/></linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64.5" y="64.5" width="895" height="895" rx="199.5" fill="none" stroke="#33405C" stroke-width="3"/>
+  <g>
+    <rect x="200" y="250" width="134" height="134" rx="28" fill="#E5484D"/>
+    <rect x="356" y="250" width="134" height="134" rx="28" fill="#2B3550"/>
+    <rect x="512" y="250" width="134" height="134" rx="28" fill="#2B3550"/>
+    <rect x="668" y="250" width="134" height="134" rx="28" fill="#2B3550"/>
+    <rect x="200" y="406" width="134" height="134" rx="28" fill="#2B3550"/>
+    <rect x="356" y="406" width="134" height="134" rx="28" fill="#3DD68C"/>
+    <rect x="512" y="406" width="134" height="134" rx="28" fill="#2B3550"/>
+    <rect x="668" y="406" width="134" height="134" rx="28" fill="#2B3550"/>
+  </g>
+  <rect x="200" y="600" width="602" height="70" rx="35" fill="#2B3550"/>
+  <rect x="200" y="600" width="300" height="70" rx="35" fill="url(#bl)"/>
+  <circle cx="500" cy="635" r="52" fill="#F2F5FF"/>
+  <text x="501" y="840" text-anchor="middle" font-family="Inter,Arial,Helvetica,sans-serif" font-weight="800" font-size="120" fill="#F2F5FF" letter-spacing="4">V-8HD</text>
+</svg>

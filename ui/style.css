@@ -161,3 +161,49 @@ select { background: var(--raised); border: 1px solid var(--line2); border-radiu
   .menu-nav { flex: 0 0 auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); }
   .menu-nav button { white-space: nowrap; }
 }
+
+/* ---------- PTZ cameras ---------- */
+.cam-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cam-row .btn { min-height: 44px; font-weight: 600; }
+.cam-row .btn[aria-pressed=true] { background: #e8eaf0; border-color: #e8eaf0; color: #0e1014; }
+.track-box { border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--raised); border: 1px solid transparent; }
+.track-box.on { background: #10271b; border-color: var(--green); }
+.track-btn { min-height: 52px; font-size: 16px; font-weight: 600; }
+.track-btn.on { background: var(--green); border-color: #4fe08f; color: #fff; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.three .btn { min-width: 0; padding: 8px 4px; }
+.keys-btn { align-self: flex-start; }
+.keys-btn.on { background: #12261b; border-color: var(--green); color: #7ee2a8; }
+.ptz-main { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; }
+.pad-btn { padding: 0; display: grid; place-items: center; min-height: 0; touch-action: none; }
+.pad-btn.home { font-size: 12px; }
+.zoom-col { display: flex; flex-direction: column; gap: 6px; }
+.zoom-col .btn { min-height: 84px; min-width: 88px; touch-action: none; }
+.presets { flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.presets .btn.mem { min-height: 48px; }
+.presets .btn.mem:not(.saved) span { color: var(--muted); }
+.presets .btn.mem.flash { border-color: var(--amber); }
+.focus-box { background: var(--raised); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.focus-box .btn { background: var(--panel); touch-action: none; }
+.focus-box .btn[disabled] { opacity: .45; cursor: default; }
+.focus-box .btn[aria-pressed=true] { background: #e8eaf0; border-color: #e8eaf0; color: #0e1014; }
+.seg { display: flex; gap: 6px; }
+.dialog.wide { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.cam-list { display: flex; flex-direction: column; gap: 12px; }
+.cam-edit { border: 1px solid var(--line2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cam-edit input[type=text] { background: var(--raised); border: 1px solid var(--line2); border-radius: 6px; padding: 8px 10px; width: 100%; }
+.cam-edit select { max-width: none; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.link-btn.danger { color: #ff8a8e; }
+
+/* ---------- updates ---------- */
+.updbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 20px; background: #142036; border-bottom: 1px solid #2c4a85; font-size: 14px; }
+.updbar.ready { background: #10271b; border-color: var(--green); }
+.updbar .grow { flex: 1; min-width: 180px; }
+.updbar .bar { height: 8px; border-radius: 4px; background: #24304a; width: 160px; overflow: hidden; }
+.updbar .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.updbar .btn.go { background: var(--green); border-color: #4fe08f; color: #fff; font-weight: 600; }
+.upd-foot { display: inline-flex; align-items: center; gap: 8px; }
+.upd-foot .link-btn { min-height: 0; padding: 0; font-size: 12px; }

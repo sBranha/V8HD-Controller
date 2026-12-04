@@ -328,6 +328,8 @@
       memory: 0,
       labels,
       memLabels: ['', '', '', '', '', '', '', ''],
+      cams: [],
+      camPresets: {},
       menu: {},
       stills: { channel: 8, mode: 'knob', labels: ['', '', '', '', '', '', '', ''], assigned: 0, showing: 0, returnTo: 1, knobRestore: 1, knobStill: 0 },
     };

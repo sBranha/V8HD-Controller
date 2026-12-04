@@ -6,6 +6,11 @@ const isLocal = location.protocol === 'file:';
 const api = {
   isElectron: true,
   openSetup: () => ipcRenderer.send('app:openSetup'),
+  // updates: { state: idle|checking|none|downloading|ready|error, version, percent, current }
+  getUpdate: () => ipcRenderer.invoke('update:get'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => ipcRenderer.on('update:state', (e, st) => cb(st)),
 };
 
 if (isLocal) {
@@ -27,6 +32,7 @@ if (isLocal) {
     saveVideoPrefs: (v) => ipcRenderer.send('host:videoPrefs', v),
     stillInputFixed: () => ipcRenderer.send('host:stillInputFixed'),
     onViewers: (cb) => ipcRenderer.on('host:viewers', (e, n) => cb(n)),
+    camera: (cmd) => ipcRenderer.invoke('host:camera', cmd),
   });
 }
 

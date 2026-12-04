@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 (2026-12-03)
+
+- PTZ cameras (VISCA over IP: PTZOptics UDP 1259 / TCP 5678, Sony UDP 52381): pad, zoom, focus, presets, auto-tracking (presets 150/151 or HTTP), arrow keys. Camera list and presets are shared through the switcher state; the booth computer sends the commands (remotes via /api/cmd).
+- In-app updates: desktop checks GitHub 15 s after start and every 6 hours, downloads in the background, "Restart and update" (Windows silent install, Mac replaces the app). Android checks on open and opens the installer.
+- App icon (build/icon.png, Android adaptive icon).
+
 ## 1.4.3 (2026-12-02)
 
 - Mac app runs on macOS 10.15 Catalina again (built with Electron 32; Electron 33 needs macOS 11)

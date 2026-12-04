@@ -11,7 +11,9 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { createServer } = require('./server');
+const cameras = require('./cameras');
 const discovery = require('./discovery');
+const { createUpdater } = require('./updater');
 
 const UI_DIR = path.join(__dirname, '..', 'ui');
 const DEFAULT_PORT = 8723;
@@ -113,6 +115,33 @@ function showSetup(extra) {
   win.loadFile(path.join(UI_DIR, 'setup.html'), q);
 }
 
+// ---------- updates ----------
+let updater = null;
+function sendUpdate(st) {
+  if (win && !win.isDestroyed()) win.webContents.send('update:state', st);
+}
+// The booth screen (file://) and a remote computer's screen (loaded from the booth computer) may ask
+const fromAppScreen = (e) => {
+  const u = (e.senderFrame && e.senderFrame.url) || '';
+  if (u.startsWith('file:')) return true;
+  const r = settings && settings.lastRemote;
+  return !!(r && u.startsWith('http://' + r.address + ':' + r.port + '/'));
+};
+ipcMain.handle('update:get', (e) => (fromAppScreen(e) && updater ? updater.get() : null));
+ipcMain.handle('update:check', (e) => (fromAppScreen(e) && updater ? updater.check() : null));
+ipcMain.handle('update:install', (e) => (fromAppScreen(e) && updater ? updater.install() : { ok: false }));
+
+// ---------- PTZ cameras (VISCA over IP), sent from the booth computer ----------
+function cameraCommand(cmd) {
+  if (!cmd) return { ok: false };
+  if (cmd.type === 'visca') {
+    const err = cameras.sendVisca(String(cmd.ip || ''), cmd.port, cmd.proto === 'tcp' ? 'tcp' : 'udp', cmd.bytes);
+    return err ? { ok: false, error: err } : { ok: true };
+  }
+  if (cmd.type === 'camhttp') return cameras.cameraHttp(String(cmd.ip || ''), String(cmd.path || ''));
+  return { ok: false };
+}
+
 // ---------- host mode ----------
 async function startHost() {
   createWindow();
@@ -126,6 +155,7 @@ async function startHost() {
     onCommand: (cmd, ip) => {
       if (win && !win.isDestroyed()) win.webContents.send('host:cmd', cmd, ip);
     },
+    onCamera: cameraCommand,
     onViewers: (count) => {
       if (win && !win.isDestroyed()) win.webContents.send('host:viewers', count);
     },
@@ -275,6 +305,8 @@ ipcMain.handle('host:info', (e) => {
     name: settings.hostName,
     labels: settings.labels,
     memLabels: settings.memLabels,
+    cams: settings.cams,
+    camPresets: settings.camPresets,
     stills: settings.stills,
     fixStillInput: !settings.stillInputFixed,
     deviceName: settings.deviceName,
@@ -286,6 +318,8 @@ ipcMain.handle('host:info', (e) => {
     viewers: server ? server.viewerCount() : 0,
   };
 });
+
+ipcMain.handle('host:camera', (e, cmd) => (fromFile(e) ? cameraCommand(cmd) : { ok: false }));
 
 ipcMain.on('host:frame', (e, data) => {
   if (!fromFile(e) || !server || !data) return;
@@ -324,6 +358,14 @@ ipcMain.on('host:state', (e, state) => {
   }
   if (Array.isArray(state.memLabels) && JSON.stringify(state.memLabels) !== JSON.stringify(settings.memLabels)) {
     settings.memLabels = state.memLabels.slice(0, 8).map((s) => String(s).slice(0, 16));
+    dirty = true;
+  }
+  if (Array.isArray(state.cams) && JSON.stringify(state.cams) !== JSON.stringify(settings.cams)) {
+    settings.cams = state.cams.slice(0, 12);
+    dirty = true;
+  }
+  if (state.camPresets && typeof state.camPresets === 'object' && JSON.stringify(state.camPresets) !== JSON.stringify(settings.camPresets)) {
+    settings.camPresets = state.camPresets;
     dirty = true;
   }
   if (state.stills) {
@@ -369,6 +411,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     settings = loadSettings();
+    updater = createUpdater({ onState: sendUpdate, beforeInstall: () => { quitting = true; } });
+    updater.start();
 
     const isLocalFile = (url) => typeof url === 'string' && url.startsWith('file:');
     session.defaultSession.setPermissionRequestHandler(async (wc, permission, cb, details) => {
@@ -402,9 +446,11 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     quitting = true;
+    if (updater) updater.stop();
     if (announcer) announcer.stop();
     if (hostBrowser) hostBrowser.stop();
     if (server) server.close();
+    cameras.closeAll();
     if (sleepBlocker !== null && powerSaveBlocker.isStarted(sleepBlocker)) powerSaveBlocker.stop(sleepBlocker);
   });
 

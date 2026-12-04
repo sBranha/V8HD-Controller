@@ -8,6 +8,31 @@
   const POLL_MS = 2000;
   const DEVICE_MATCH = /V-?8\s*HD/i;
 
+  const PROTOS = ['ptzo_udp', 'ptzo_tcp', 'sony'];
+  function cleanCams(list) {
+    return list.slice(0, 12).filter((c) => c && /^\d{1,3}(\.\d{1,3}){3}$/.test(String(c.ip))).map((c, i) => ({
+      id: Number(c.id) || i + 1,
+      name: String(c.name || 'Camera ' + (i + 1)).slice(0, 20),
+      ip: String(c.ip),
+      proto: PROTOS.includes(c.proto) ? c.proto : 'ptzo_udp',
+      track: !!c.track,
+      trackCmd: c.trackCmd === 'http' ? 'http' : 'preset',
+      tracking: !!c.tracking,
+      focus: c.focus === 'manual' ? 'manual' : 'auto',
+    }));
+  }
+  function cleanPresets(p) {
+    const out = {};
+    Object.keys(p).slice(0, 12).forEach((id) => {
+      const marks = {};
+      Object.keys(p[id] || {}).forEach((n) => {
+        if (+n >= 1 && +n <= 8 && p[id][n]) marks[+n] = true;
+      });
+      out[Number(id) || 0] = marks;
+    });
+    return out;
+  }
+
   class Engine {
     constructor(opts) {
       this.onState = opts.onState || function () {};
@@ -15,6 +40,8 @@
       this.state = P.initialState();
       if (opts.labels && opts.labels.length === 8) this.state.labels = opts.labels.slice();
       if (opts.memLabels && opts.memLabels.length === 8) this.state.memLabels = opts.memLabels.slice();
+      if (Array.isArray(opts.cams)) this.state.cams = cleanCams(opts.cams);
+      if (opts.camPresets && typeof opts.camPresets === 'object') this.state.camPresets = cleanPresets(opts.camPresets);
       // Stills always go out over everything now (no input is taken over)
       if (opts.stills) Object.assign(this.state.stills, opts.stills, { assigned: 0, showing: 0, mode: 'knob' });
       this.access = null;
@@ -161,6 +188,14 @@
     }
 
     execute(cmd, source) {
+      // PTZ camera list and saved presets: shared with every connected screen (the cameras themselves are driven by the booth computer)
+      if (cmd && cmd.type === 'cams') {
+        if (Array.isArray(cmd.cams)) this.state.cams = cleanCams(cmd.cams);
+        if (cmd.presets && typeof cmd.presets === 'object') this.state.camPresets = cleanPresets(cmd.presets);
+        if (cmd.note) this.log('info', String(cmd.note).slice(0, 80), source);
+        this.emit();
+        return;
+      }
       if (cmd && (cmd.type === 'menuRead' || cmd.type === 'menuSet')) return this.menu(cmd, source);
       if (cmd && cmd.type === 'pinpOn') cmd = Object.assign({}, cmd, { current: this.state.pinp[(cmd.n === 2 ? 2 : 1) - 1].on });
       if (cmd && cmd.type === 'dskOn') cmd = Object.assign({}, cmd, { current: this.state.dsk.on });
