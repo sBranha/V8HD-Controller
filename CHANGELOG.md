@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3 (2026-12-03)
+
+- Test release for the in-app updater (no other changes).
+
 ## 1.5.2 (2026-12-03)
 
 - Windows updates: when the install folder isn't writable (installed for all users), start the installer through PowerShell Start-Process -Verb RunAs with /S /allusers so Windows asks for approval; if declined, reopen the app. Per-user installs use /currentuser. The update bar tells Windows users to click Yes.

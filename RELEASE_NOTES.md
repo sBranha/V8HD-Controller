@@ -1,3 +1,5 @@
+**1.5.3:** small update to check that updates install by themselves on Windows and Mac.
+
 **Fixed in 1.5.2:** updates on Windows now ask for permission when the app is installed for all users (Windows shows "Do you want to allow this app to make changes?": click **Yes**). Before, the update could stop without saying anything.
 
 **New in 1.5.1:** **Pop out** on the PTZ cameras panel opens the camera controls in their own window: drag it to another monitor and size it. It reopens where you left it; **Dock** puts it back.
