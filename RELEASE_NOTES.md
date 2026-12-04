@@ -1,3 +1,5 @@
+**New in 1.5.1:** **Pop out** on the PTZ cameras panel opens the camera controls in their own window: drag it to another monitor and size it. It reopens where you left it; **Dock** puts it back.
+
 **New in 1.5.0**
 - **PTZ cameras:** move PTZOptics cameras from the V-8HD Controller: arrow pad, zoom, focus (auto or manual), 8 presets (tap to go, hold to save), auto-tracking on/off for Move SE and Move cameras, and the keyboard arrow keys. Add cameras with **Edit cameras…**; phones and other computers can move them too.
 - **Updates by themselves:** the app checks for new versions and downloads them in the background. A green bar says **Restart and update**; nothing restarts until you press it. The bottom of the screen has **Check for updates**. Phones ask **Update?** when the app opens, and remote computers load the new screens from the booth computer by themselves.

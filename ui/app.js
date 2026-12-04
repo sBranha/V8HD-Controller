@@ -14,6 +14,12 @@
   let state = P.initialState();
   let transport = null;
   let mode = isLocal ? 'host' : 'remote';
+  // The PTZ cameras popped out into their own window (desktop app)
+  const PANEL = new URLSearchParams(location.search).get('panel') === 'ptz';
+  if (PANEL) {
+    document.documentElement.classList.add('panel-ptz');
+    document.title = 'PTZ cameras';
+  }
   let dragging = null; // id of slider being dragged (don't overwrite it from state)
 
   // ---------- build static UI ----------
@@ -210,7 +216,7 @@
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     if (!$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden || !$('menuPanel').hidden || !$('camDialog').hidden) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || PANEL) return;
     const m = /^Digit([1-8])$/.exec(e.code);
     if (m) {
       e.preventDefault();
@@ -516,6 +522,10 @@
     card: $('ptzCard'),
     dialog: $('camDialog'),
     send: (cmd) => send(cmd),
+    inPanel: PANEL,
+    canPop: !PANEL && !!(app && app.openPanel),
+    popOut: () => app.openPanel('ptz'),
+    dock: app && app.dockPanel ? () => app.dockPanel('ptz') : PANEL ? () => window.close() : null,
     blocked: () => !$('pinDialog').hidden || !$('renameDialog').hidden || !$('stillDialog').hidden || !$('menuPanel').hidden,
   });
 
@@ -637,6 +647,11 @@
     try {
       pin = localStorage.getItem('v8hd-pin') || '';
     } catch (e) {}
+    const hashPin = /^#pin=(\d{1,8})$/.exec(location.hash);
+    if (hashPin) {
+      pin = hashPin[1];
+      history.replaceState(null, '', location.pathname + location.search);
+    }
     let source = null;
     let loadedVersion = '';
 
@@ -770,8 +785,13 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  if (!PANEL && app && app.getPanels) {
+    app.getPanels().then((l) => ptz.setOut((l || []).includes('ptz')));
+    app.onPanels((l) => ptz.setOut((l || []).includes('ptz')));
+  }
+
   // ---------- updates (desktop app): a bar under the top bar when a new version is ready ----------
-  if (app && app.onUpdate) {
+  if (app && app.onUpdate && !PANEL) {
     let upd = {};
     let later = '';
     const text = (u) =>

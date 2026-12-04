@@ -45,6 +45,7 @@
     let seq = 0;
     let lastKey = '';
     let editing = null;
+    let out = false; // popped out into its own window (this is the main window)
 
     const cams = () => state.cams || [];
     const cur = () => cams().find((c) => c.id === sel) || cams()[0];
@@ -143,7 +144,7 @@
       return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     };
     document.addEventListener('keydown', (e) => {
-      if (!keysOn || !cur() || e.ctrlKey || e.metaKey || e.altKey || typing(e) || !dialog.hidden || (ctx.blocked && ctx.blocked())) return;
+      if (!keysOn || out || !cur() || e.ctrlKey || e.metaKey || e.altKey || typing(e) || !dialog.hidden || (ctx.blocked && ctx.blocked())) return;
       if (e.key.startsWith('Arrow')) {
         e.preventDefault();
         if (!held.has(e.key)) {
@@ -173,11 +174,22 @@
     document.addEventListener('visibilitychange', () => document.hidden && keysStop());
 
     // ---------- drawing ----------
+    function headButtons() {
+      if (ctx.inPanel && ctx.dock) return '<button class="btn small" type="button" data-ptz="dock">Dock</button>';
+      if (ctx.canPop) return '<button class="btn small" type="button" data-ptz="popout">Pop out</button>';
+      return '';
+    }
     function draw() {
+      if (out) {
+        card.innerHTML =
+          '<div class="card-head"><h2>PTZ cameras</h2><button class="btn small" type="button" data-ptz="dock">Bring back here</button></div>' +
+          '<p class="hint">The camera controls are open in their own window. Drag it to another monitor and size it as you like.</p>';
+        return;
+      }
       const list = cams();
       if (!list.length) {
         card.innerHTML =
-          '<div class="card-head"><h2>PTZ cameras</h2></div>' +
+          '<div class="card-head"><h2>PTZ cameras</h2>' + headButtons() + '</div>' +
           '<p class="hint">No cameras yet. Add each PTZOptics camera by its IP address. The booth computer sends the commands to the cameras, so phones and other computers can move them too.</p>' +
           '<button class="btn primary" type="button" data-ptz="edit">Add a camera</button>';
         return;
@@ -190,7 +202,7 @@
       const arrow = (d) =>
         '<button class="btn pad-btn" type="button" data-hold="' + d + '" aria-label="' + d + '"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="' + ARROW[d] + '"/></svg></button>';
       let h =
-        '<div class="card-head"><h2>PTZ cameras</h2><button class="link-btn" type="button" data-ptz="edit">Edit cameras…</button></div>' +
+        '<div class="card-head"><h2>PTZ cameras</h2><div class="head-btns"><button class="link-btn" type="button" data-ptz="edit">Edit cameras…</button>' + headButtons() + '</div></div>' +
         '<div class="cam-row">' +
         list.map((x) => '<button class="btn" type="button" data-cam="' + x.id + '" aria-pressed="' + (x.id === c.id) + '">' + esc(x.name) + (x.track && x.tracking ? ' · following' : '') + '</button>').join('') +
         '</div><span class="hint">' + esc(c.ip) + ' · ' + esc((PROTOS[c.proto] || PROTOS.ptzo_udp).label) + '</span>';
@@ -305,6 +317,11 @@
         refresh();
       } else if (b.dataset.ptz === 'edit') {
         openEditor();
+      } else if (b.dataset.ptz === 'popout') {
+        keysStop();
+        ctx.popOut();
+      } else if (b.dataset.ptz === 'dock') {
+        if (ctx.dock) ctx.dock();
       }
     });
     card.addEventListener('change', (e) => {
@@ -384,7 +401,7 @@
     });
 
     function refresh() {
-      const key = JSON.stringify([state.cams, state.camPresets, sel, keysOn]);
+      const key = JSON.stringify([state.cams, state.camPresets, sel, keysOn, out]);
       if (key === lastKey || holding) return; // don't redraw under a finger that's holding a button
       lastKey = key;
       draw();
@@ -396,6 +413,11 @@
         refresh();
       },
       isEditing: () => !dialog.hidden,
+      setOut(v) {
+        if (v) keysStop();
+        out = !!v;
+        refresh();
+      },
     };
   }
 

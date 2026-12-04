@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-12-03)
+
+- PTZ cameras can pop out into their own window (desktop app, booth and remote). Position and size remembered; reopens on start if it was out. The booth computer's window gets the PIN after # in its address.
+
 ## 1.5.0 (2026-12-03)
 
 - PTZ cameras (VISCA over IP: PTZOptics UDP 1259 / TCP 5678, Sony UDP 52381): pad, zoom, focus, presets, auto-tracking (presets 150/151 or HTTP), arrow keys. Camera list and presets are shared through the switcher state; the booth computer sends the commands (remotes via /api/cmd).

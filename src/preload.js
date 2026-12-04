@@ -6,6 +6,11 @@ const isLocal = location.protocol === 'file:';
 const api = {
   isElectron: true,
   openSetup: () => ipcRenderer.send('app:openSetup'),
+  // PTZ cameras in their own window
+  openPanel: (id) => ipcRenderer.send('panel:open', id),
+  dockPanel: (id) => ipcRenderer.send('panel:dock', id),
+  getPanels: () => ipcRenderer.invoke('panel:list'),
+  onPanels: (cb) => ipcRenderer.on('panel:list', (e, list) => cb(list)),
   // updates: { state: idle|checking|none|downloading|ready|error, version, percent, current }
   getUpdate: () => ipcRenderer.invoke('update:get'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),

@@ -1,6 +1,6 @@
 # V-8HD Controller
 
-Version 1.5.0
+Version 1.5.1
 
 Control a **Roland V-8HD** video switcher from a Windows or Mac computer, either:
 
@@ -72,7 +72,7 @@ The app finds the V-8HD automatically. The bottom of the window shows the addres
 | Memories 1–8 | Recalls the memories saved on the V-8HD; **Rename…** gives them names |
 | Rename inputs | Labels such as "Auditorium" show on every connected computer |
 | Menu | The switcher's own MENU settings in the app: video input/output, transition, PinP, DSK, audio, system, panel lock, preset memory, freeze, auto switching. Values are read from the switcher and changes are sent right away |
-| PTZ cameras | PTZOptics (and Sony VISCA over IP) cameras: arrow pad, zoom, focus, 8 presets (tap to go, hold 1 s to save), auto-tracking on/off for Move SE / Move, keyboard arrow keys (turn on with **Arrow keys**). Add cameras with **Edit cameras…**; every connected screen can use them |
+| PTZ cameras | PTZOptics (and Sony VISCA over IP) cameras: arrow pad, zoom, focus, 8 presets (tap to go, hold 1 s to save), auto-tracking on/off for Move SE / Move, keyboard arrow keys (turn on with **Arrow keys**). Add cameras with **Edit cameras…**; every connected screen can use them. On a computer, **Pop out** puts them in their own window |
 | Updates | New versions download by themselves; press **Restart and update** in the green bar. **Check for updates** is at the bottom of the screen |
 | Demo mode | Try the app without a switcher; commands are shown but not sent |
 

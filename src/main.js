@@ -6,7 +6,7 @@
  *            shares control with other computers on the network.
  *   remote - this computer controls a host over the network.
  */
-const { app, BrowserWindow, ipcMain, session, dialog, powerSaveBlocker, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog, powerSaveBlocker, shell, screen, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -27,6 +27,7 @@ let hosts = [];
 let sleepBlocker = null;
 let quitting = false;
 let activePort = DEFAULT_PORT;
+let hostReady = false; // the booth computer's network server is listening
 
 // ---------- settings ----------
 function settingsFile() {
@@ -45,6 +46,8 @@ function loadSettings() {
     deviceName: '',
     demo: false,
     lastRemote: null,
+    ptzOut: false,
+    ptzBounds: null,
     video: { deviceId: '', label: '', fps: 10, width: 640 },
   };
   try {
@@ -105,7 +108,15 @@ function createWindow() {
     e.preventDefault();
     if (choice === 0) win.minimize();
   });
-  win.on('closed', () => (win = null));
+  win.on('closed', () => {
+    win = null;
+    closePtz();
+  });
+  // Put the PTZ window back if it was popped out last time
+  win.webContents.on('did-finish-load', () => {
+    if (settings.ptzOut && !ptzWin && !win.webContents.getURL().includes('setup')) setTimeout(openPtz, 300);
+    notifyPanels();
+  });
   return win;
 }
 
@@ -114,6 +125,90 @@ function showSetup(extra) {
   const q = extra ? { query: extra } : undefined;
   win.loadFile(path.join(UI_DIR, 'setup.html'), q);
 }
+
+// ---------- PTZ panel in its own window ----------
+let ptzWin = null;
+function panelOrigin() {
+  if (settings.mode === 'host') return 'http://127.0.0.1:' + activePort;
+  if (settings.lastRemote) return 'http://' + settings.lastRemote.address + ':' + settings.lastRemote.port;
+  return null;
+}
+function notifyPanels() {
+  if (win && !win.isDestroyed()) win.webContents.send('panel:list', ptzWin ? ['ptz'] : []);
+}
+function openPtz() {
+  // The booth computer's window waits until its network server is up
+  if (settings.mode === 'host' && !hostReady) return setTimeout(openPtz, 500);
+  const origin = panelOrigin();
+  if (!origin) return;
+  if (ptzWin && !ptzWin.isDestroyed()) {
+    if (ptzWin.isMinimized()) ptzWin.restore();
+    ptzWin.focus();
+    return;
+  }
+  const b = settings.ptzBounds || {};
+  const opts = { width: b.width > 300 ? b.width : 560, height: b.height > 300 ? b.height : 820 };
+  if (typeof b.x === 'number' && typeof b.y === 'number') {
+    const onScreen = screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return b.x + 80 > a.x && b.x < a.x + a.width - 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 60;
+    });
+    if (onScreen) Object.assign(opts, { x: b.x, y: b.y });
+  }
+  ptzWin = new BrowserWindow(
+    Object.assign(opts, {
+      minWidth: 340,
+      minHeight: 400,
+      backgroundColor: '#0e1014',
+      title: 'PTZ cameras · V-8HD Controller',
+      autoHideMenuBar: true,
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    })
+  );
+  const pw = ptzWin;
+  pw.on('page-title-updated', (e) => e.preventDefault());
+  pw.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  pw.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(origin + '/')) e.preventDefault();
+  });
+  let t = null;
+  const remember = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (pw.isDestroyed()) return;
+      const r = pw.getNormalBounds ? pw.getNormalBounds() : pw.getBounds();
+      settings.ptzBounds = { x: r.x, y: r.y, width: r.width, height: r.height };
+      saveSettings();
+    }, 400);
+  };
+  pw.on('move', remember);
+  pw.on('resize', remember);
+  pw.on('closed', () => {
+    if (ptzWin === pw) ptzWin = null;
+    // Closed by hand: dock it back. Closed because the app is quitting: keep it popped out for next time.
+    if (!quitting) {
+      settings.ptzOut = false;
+      saveSettings();
+    }
+    notifyPanels();
+  });
+  // On the booth computer, hand the window the PIN after # (stays on this computer, never sent over the network)
+  pw.loadURL(origin + '/?panel=ptz' + (settings.mode === 'host' && settings.pin ? '#pin=' + encodeURIComponent(settings.pin) : ''));
+  settings.ptzOut = true;
+  saveSettings();
+  notifyPanels();
+}
+function closePtz() {
+  if (ptzWin && !ptzWin.isDestroyed()) ptzWin.close();
+}
+const fromPanelScreen = (e) => {
+  const u = (e.senderFrame && e.senderFrame.url) || '';
+  const o = panelOrigin();
+  return u.startsWith('file:') || !!(o && u.startsWith(o + '/'));
+};
+ipcMain.on('panel:open', (e, id) => fromPanelScreen(e) && id === 'ptz' && openPtz());
+ipcMain.on('panel:dock', (e, id) => fromPanelScreen(e) && id === 'ptz' && closePtz());
+ipcMain.handle('panel:list', (e) => (fromPanelScreen(e) && ptzWin ? ['ptz'] : []));
 
 // ---------- updates ----------
 let updater = null;
@@ -124,6 +219,7 @@ function sendUpdate(st) {
 const fromAppScreen = (e) => {
   const u = (e.senderFrame && e.senderFrame.url) || '';
   if (u.startsWith('file:')) return true;
+  if (u.startsWith('http://127.0.0.1:' + activePort + '/')) return true;
   const r = settings && settings.lastRemote;
   return !!(r && u.startsWith('http://' + r.address + ':' + r.port + '/'));
 };
@@ -163,6 +259,7 @@ async function startHost() {
   for (let i = 0; i < 6; i++) {
     try {
       activePort = await server.listen((settings.port || DEFAULT_PORT) + i);
+      hostReady = true;
       break;
     } catch (e) {
       if (i === 5) {

@@ -207,3 +207,10 @@ select { background: var(--raised); border: 1px solid var(--line2); border-radiu
 .updbar .btn.go { background: var(--green); border-color: #4fe08f; color: #fff; font-weight: 600; }
 .upd-foot { display: inline-flex; align-items: center; gap: 8px; }
 .upd-foot .link-btn { min-height: 0; padding: 0; font-size: 12px; }
+
+/* ---------- PTZ cameras in their own window ---------- */
+.head-btns { display: flex; align-items: center; gap: 12px; }
+.btn.small { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+.panel-ptz .top, .panel-ptz .foot, .panel-ptz .right, .panel-ptz #videoCard, .panel-ptz .left > .card:not(#ptzCard), .panel-ptz #pinpWrap, .panel-ptz #updbar { display: none !important; }
+.panel-ptz .main { display: block; padding: 12px; }
+.panel-ptz #ptzCard { border: 0; padding: 4px; background: transparent; }
