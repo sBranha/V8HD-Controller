@@ -813,7 +813,10 @@
           '<span class="grow"><b>Update ready:</b> V-8HD Controller ' + escapeHtml(u.version) + ' (you have ' + escapeHtml(u.current || '') + '). It takes about a minute and the app opens again by itself.</span>' +
           '<button class="btn go" type="button" id="updGo">Restart and update</button><button class="btn" type="button" id="updLater">Later</button>';
         $('updGo').addEventListener('click', () => {
-          bar.innerHTML = '<span class="grow">Closing and installing the update… the app will open again by itself.</span>';
+          bar.innerHTML =
+            '<span class="grow">Closing and installing the update… the app will open again by itself.' +
+            (u.platform === 'win32' ? ' If Windows asks <b>“Do you want to allow this app to make changes?”</b>, click <b>Yes</b>.' : '') +
+            '</span>';
           app.installUpdate();
         });
         $('updLater').addEventListener('click', () => {

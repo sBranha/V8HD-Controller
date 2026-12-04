@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 (2026-12-03)
+
+- Windows updates: when the install folder isn't writable (installed for all users), start the installer through PowerShell Start-Process -Verb RunAs with /S /allusers so Windows asks for approval; if declined, reopen the app. Per-user installs use /currentuser. The update bar tells Windows users to click Yes.
+
 ## 1.5.1 (2026-12-03)
 
 - PTZ cameras can pop out into their own window (desktop app, booth and remote). Position and size remembered; reopens on start if it was out. The booth computer's window gets the PIN after # in its address.

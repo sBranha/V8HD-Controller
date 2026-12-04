@@ -26,7 +26,7 @@ function createUpdater({ onState, beforeInstall }) {
   let timer = null;
 
   const set = (s) => {
-    state = Object.assign({ current: app.getVersion() }, s);
+    state = Object.assign({ current: app.getVersion(), platform: process.platform }, s);
     try {
       onState(state);
     } catch (e) {}
@@ -88,6 +88,18 @@ function createUpdater({ onState, beforeInstall }) {
   }
 
   // ---------- install ----------
+  /** Can this user write to the folder? (Windows' read-only flag says nothing about Program Files, so really try.) */
+  function canWriteHere(folder) {
+    const probe = path.join(folder, '.update-test-' + process.pid);
+    try {
+      fs.writeFileSync(probe, '');
+      fs.unlinkSync(probe);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function macAppPath() {
     const p = path.resolve(process.execPath, '..', '..', '..');
     return /\.app$/.test(p) ? p : null;
@@ -107,10 +119,35 @@ function createUpdater({ onState, beforeInstall }) {
     if (state.state !== 'ready' || !file) return { ok: false };
     if (beforeInstall) beforeInstall();
     if (process.platform === 'win32') {
-      // Silent install over the old version; --force-run opens the app again afterwards.
-      spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+      // Installed "for all users" (Program Files)? Then Windows has to approve the update (the usual
+      // "Allow this app to make changes?" box). Ask for it properly; if the answer is No, open the app again.
+      const exe = process.execPath;
+      const needAdmin = !canWriteHere(path.dirname(exe));
+      const q = (x) => "'" + String(x).replace(/'/g, "''") + "'";
+      const args = ['/S', '--force-run', needAdmin ? '/allusers' : '/currentuser'].map(q).join(',');
+      const script = needAdmin
+        ? 'try { Start-Process -FilePath ' + q(file) + ' -ArgumentList ' + args + ' -Verb RunAs -ErrorAction Stop } catch { Start-Process -FilePath ' + q(exe) + ' }'
+        : 'Start-Process -FilePath ' + q(file) + ' -ArgumentList ' + args;
+      const ok = await new Promise((resolve) => {
+        let child;
+        try {
+          child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          });
+        } catch (e) {
+          return resolve(false);
+        }
+        child.once('error', () => resolve(false));
+        child.once('spawn', () => resolve(true));
+      });
+      if (!ok) {
+        set({ state: 'error', error: 'could not start the installer', version: found && found.version });
+        return { ok: false };
+      }
       setTimeout(() => app.quit(), 300);
-      return { ok: true };
+      return { ok: true, needAdmin };
     }
     if (process.platform === 'darwin') {
       const appPath = macAppPath();
