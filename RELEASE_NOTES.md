@@ -1,3 +1,5 @@
+**1.5.6:** small update to check updates again, and to match GoStream Remote 1.5.6.
+
 **1.5.5:** small update to check that updates install on Windows and Mac.
 
 **Fixed in 1.5.4:** on Windows, when the app is installed for all users, **Restart and update** now opens the normal installer: click **Yes** when Windows asks, then **Next**, **Install** and **Finish**. Installed just for you, updates still install by themselves.

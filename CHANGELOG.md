@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.6 (2026-12-03)
+
+- Test release for the in-app updater; version matches GoStream Remote 1.5.6 (no other changes).
+
 ## 1.5.5 (2026-12-03)
 
 - Test release for the in-app updater (no other changes).
