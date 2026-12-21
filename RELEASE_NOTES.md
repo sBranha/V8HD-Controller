@@ -1,3 +1,5 @@
+**1.5.7:** the PTZ camera panel no longer shows the cameras' IP addresses (they're still in Edit cameras).
+
 **1.5.6:** small update to check updates again, and to match GoStream Remote 1.5.6.
 
 **1.5.5:** small update to check that updates install on Windows and Mac.

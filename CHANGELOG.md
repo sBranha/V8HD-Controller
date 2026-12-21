@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.7 (2026-12-21)
+
+- The PTZ camera panel no longer shows each camera's IP address under the camera buttons, so it isn't on every screen on the Wi-Fi. The address is still in Edit cameras.
+
 ## 1.5.6 (2026-12-03)
 
 - Test release for the in-app updater; version matches GoStream Remote 1.5.6 (no other changes).

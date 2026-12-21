@@ -205,7 +205,7 @@
         '<div class="card-head"><h2>PTZ cameras</h2><div class="head-btns"><button class="link-btn" type="button" data-ptz="edit">Edit cameras…</button>' + headButtons() + '</div></div>' +
         '<div class="cam-row">' +
         list.map((x) => '<button class="btn" type="button" data-cam="' + x.id + '" aria-pressed="' + (x.id === c.id) + '">' + esc(x.name) + (x.track && x.tracking ? ' · following' : '') + '</button>').join('') +
-        '</div><span class="hint">' + esc(c.ip) + ' · ' + esc((PROTOS[c.proto] || PROTOS.ptzo_udp).label) + '</span>';
+        '</div><span class="hint">' + esc((PROTOS[c.proto] || PROTOS.ptzo_udp).label) + '</span>'; // camera address only in Edit cameras (1.5.7)
       if (c.track) {
         h +=
           '<div class="track-box' + (tr ? ' on' : '') + '">' +
