@@ -4,6 +4,7 @@
 
 - On the booth computer, the X puts the window away and the switcher keeps running, so other computers and phones keep control. Windows has an icon by the clock to bring it back or quit; on a Mac it's in the Dock.
 - The Mac app is signed whole, so a Mac doesn't call it damaged.
+- Android is signed with one permanent key now. Older ones have to be taken off once.
 
 ## 1.5.7 (2026-12-21)
 

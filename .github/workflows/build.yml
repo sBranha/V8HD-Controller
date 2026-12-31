@@ -20,12 +20,17 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      have: ${{ steps.names.outputs.have }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: node --test test/*.test.js
+      - id: names
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: echo "have=$(gh api "repos/${{ github.repository }}/releases/tags/v$(node -p "require('./package.json').version")" -q '[.assets[].name]|join(" ")' 2>/dev/null | grep -v '"message"' || true)" >> $GITHUB_OUTPUT
 
   build:
     needs: test
@@ -39,7 +44,8 @@ jobs:
           - os: macos-latest
             target: --mac
             files: dist/*.dmg
-    runs-on: ${{ matrix.os }}
+    # don't wait in line for a Mac or a Windows computer when there's nothing for it to build
+    runs-on: ${{ contains(needs.test.outputs.have, matrix.target == '--win' && '.exe' || '.dmg') && 'ubuntu-latest' || matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
