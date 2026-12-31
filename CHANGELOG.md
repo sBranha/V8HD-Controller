@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.11 (2026-12-31)
+
+- Updates on a Mac are quicker. The new version is copied while you keep working, so Restart and update only has to switch over. On a slow Mac, the old one could come back if you opened it too soon.
+
 ## 1.5.10 (2026-12-31)
 
 - Fixed: the right PIN could be turned away. A screen could get locked out for 30 seconds before anybody typed a PIN, and it didn't say so. Now only real wrong guesses count, and it tells you if a PIN is wrong or how long to wait.

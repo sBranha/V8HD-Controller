@@ -58,6 +58,9 @@ jobs:
         run: EXT=${{ matrix.target == '--win' && 'exe' || 'dmg' }}; N=$(gh api "repos/${{ github.repository }}/releases/tags/v$(node -p "require('./package.json').version")" -q '.assets[].name' 2>/dev/null | grep -c "\.${EXT}$" || true); echo "yes=$([ "$N" -gt 0 ] && echo 1 || echo 0)" >> $GITHUB_OUTPUT
       - if: steps.have.outputs.yes != '1'
         run: npm install --no-audit --no-fund
+      - if: runner.os == 'macOS' && steps.have.outputs.yes != '1'
+        name: A Mac update copies first, then swaps
+        run: node --test test/mac-install.test.js
       - if: steps.have.outputs.yes != '1'
         run: npx electron-builder ${{ matrix.target }} --publish never
         env:

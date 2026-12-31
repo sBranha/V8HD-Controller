@@ -13,6 +13,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const { stage, swap, isStaged } = require('./mac-install');
 const { LATEST_URL, evaluate } = require('./update-check');
 
 const FIRST_CHECK_MS = 15 * 1000;
@@ -78,6 +79,11 @@ function createUpdater({ onState, beforeInstall }) {
         await download(info.asset, to, (p) => set({ state: 'downloading', version: info.version, percent: p }));
       }
       file = to;
+      // On a Mac, copy it into place next to this one now, so the restart is quick
+      if (process.platform === 'darwin' && canReplaceMacApp(macAppPath())) {
+        if (!isStaged(macAppPath(), info.version)) set({ state: 'downloading', version: info.version, percent: 100 });
+        await stage(to, macAppPath(), info.version);
+      }
       set({ state: 'ready', version: info.version, notes: info.notes });
     } catch (e) {
       set({ state: 'error', error: String((e && e.message) || e), version: found && found.version });
@@ -155,6 +161,11 @@ function createUpdater({ onState, beforeInstall }) {
         // Can't write where the app lives: open the .dmg so it can be dragged to Applications.
         await shell.openPath(file);
         return { ok: true, manual: true };
+      }
+      if (found && isStaged(appPath, found.version)) {
+        swap(appPath, process.pid);
+        setTimeout(() => app.quit(), 300);
+        return { ok: true };
       }
       const script = path.join(dir(), 'install.sh');
       fs.writeFileSync(
