@@ -1,4 +1,4 @@
-**New in 1.5.10:** on a Mac, if a new version is put in place while the old one is still running, the old one closes and the new one opens when you click it.
+**New in 1.5.10:** Fixed: the right PIN could be turned away. A screen could get locked out for 30 seconds before anybody typed a PIN, and it didn't say so. Now only real wrong guesses count, and it tells you if a PIN is wrong or how long to wait. Also, on a Mac, if a new version is put in place while the old one is still running, the old one closes and the new one opens when you click it.
 
 **Fixed in 1.5.9:** on a Mac, an error could pop up if the app was brought to the front while it was still starting.
 

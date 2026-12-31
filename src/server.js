@@ -8,6 +8,7 @@
  * Plain Node (no dependencies) so it can be tested without Electron.
  */
 const http = require('http');
+const { createPinGate } = require('./pin-gate');
 const fs = require('fs');
 const path = require('path');
 
@@ -28,22 +29,11 @@ function createServer(opts) {
   let lastFrame = null;
   let lastState = null;
   const recentLog = [];
-  const failedPins = new Map(); // ip -> { count, until }
 
+  const pins = createPinGate(opts.getPin);
   function pinOk(req, url) {
-    const pin = opts.getPin ? String(opts.getPin() || '') : '';
-    if (!pin) return true;
     const ip = req.socket.remoteAddress || '';
-    const f = failedPins.get(ip);
-    if (f && f.until > Date.now()) return false;
-    const given = String(req.headers['x-pin'] || url.searchParams.get('pin') || '');
-    if (given === pin) {
-      failedPins.delete(ip);
-      return true;
-    }
-    const count = (f ? f.count : 0) + 1;
-    failedPins.set(ip, { count, until: count >= 5 ? Date.now() + 30000 : 0 });
-    return false;
+    return pins.ok(ip, req.headers['x-pin'] || url.searchParams.get('pin'));
   }
 
   function send(res, status, body, type) {
@@ -85,7 +75,7 @@ function createServer(opts) {
     }
 
     if (req.method === 'GET' && p === '/api/check') {
-      return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN' });
+      return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN', wait: pins.wait(req.socket.remoteAddress || '') });
     }
 
     if (req.method === 'GET' && p === '/api/video') {

@@ -757,6 +757,7 @@
     });
 
     function askPin(wrong) {
+      $('pinError').textContent = 'That PIN didn’t work.';
       $('pinError').hidden = !wrong;
       $('pinDialog').hidden = false;
       $('pinInput').value = '';
@@ -765,8 +766,9 @@
     $('pinForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const tryPin = $('pinInput').value.trim();
-      const ok = await fetch('/api/check', { headers: { 'X-PIN': tryPin } }).then((r) => r.ok, () => false);
-      if (!ok) {
+      const no = await fetch('/api/check', { headers: { 'X-PIN': tryPin } }).then((r) => (r.ok ? null : r.json().catch(() => ({}))), () => ({ lost: true }));
+      if (no) {
+        $('pinError').textContent = no.lost ? 'Can’t reach the booth computer. Try again.' : no.wait ? 'Too many wrong tries. Wait ' + no.wait + ' seconds, then type it again.' : 'That PIN didn’t work.';
         $('pinError').hidden = false;
         return;
       }
