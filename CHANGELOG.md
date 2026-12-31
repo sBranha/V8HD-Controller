@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.10 (2026-12-31)
+
+- On a Mac, if a new version is put in place while the old one is still running, the old one closes and the new one opens when you click it.
+
 ## 1.5.9 (2026-12-31)
 
 - Fixed on a Mac: "A JavaScript error occurred in the main process" when the app was brought to the front while it was still starting.

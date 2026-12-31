@@ -1,3 +1,5 @@
+**New in 1.5.10:** on a Mac, if a new version is put in place while the old one is still running, the old one closes and the new one opens when you click it.
+
 **Fixed in 1.5.9:** on a Mac, an error could pop up if the app was brought to the front while it was still starting.
 
 **1.5.8:** on the booth computer, **the X puts the window away and it keeps running**, so other computers and phones still control the switcher. On Windows, click its icon by the clock to bring it back. On a Mac, click it in the Dock. To really quit, right-click that icon and pick **Quit**.
