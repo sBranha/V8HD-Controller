@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.9 (2026-12-31)
+
+- Fixed on a Mac: "A JavaScript error occurred in the main process" when the app was brought to the front while it was still starting.
+
 ## 1.5.8 (2026-12-31)
 
 - On the booth computer, the X puts the window away and the switcher keeps running, so other computers and phones keep control. Windows has an icon by the clock to bring it back or quit; on a Mac it's in the Dock.

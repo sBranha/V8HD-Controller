@@ -1,4 +1,6 @@
-**New in 1.5.8:** on the booth computer, **the X puts the window away and it keeps running**, so other computers and phones still control the switcher. On Windows, click its icon by the clock to bring it back. On a Mac, click it in the Dock. To really quit, right-click that icon and pick **Quit**.
+**Fixed in 1.5.9:** on a Mac, an error could pop up if the app was brought to the front while it was still starting.
+
+**1.5.8:** on the booth computer, **the X puts the window away and it keeps running**, so other computers and phones still control the switcher. On Windows, click its icon by the clock to bring it back. On a Mac, click it in the Dock. To really quit, right-click that icon and pick **Quit**.
 
 **Android:** On a phone, updates go right over the top from now on. **If you already have the Android app, take it off this one last time,** then install the new one.
 

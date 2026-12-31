@@ -19,6 +19,7 @@ const UI_DIR = path.join(__dirname, '..', 'ui');
 const DEFAULT_PORT = 8723;
 
 let settings;
+let started = false; // the first window is on its way up; until then a click on the Dock icon has nothing to bring back
 let win = null;
 let server = null;
 let announcer = null;
@@ -577,6 +578,7 @@ if (!app.requestSingleInstanceLock()) {
       await startHost();
     } else if (settings.mode === 'remote') await startRemote();
     else showSetup({ first: '1' });
+    started = true;
   });
 
   app.on('before-quit', () => {
@@ -593,6 +595,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('activate', () => {
+    // A Mac says this while it's still starting too, if something opens it and brings it to the front right away
+    if (!started) return;
     if (!bringBack()) {
       if (settings.mode === 'host') {
         createWindow();
