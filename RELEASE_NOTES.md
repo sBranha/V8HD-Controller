@@ -1,3 +1,5 @@
+**New in 1.5.8:** on the booth computer, **the X puts the window away and it keeps running**, so other computers and phones still control the switcher. On Windows, click its icon by the clock to bring it back. On a Mac, click it in the Dock. To really quit, right-click that icon and pick **Quit**.
+
 **1.5.7:** the PTZ camera panel no longer shows the cameras' IP addresses (they're still in Edit cameras).
 
 **1.5.6:** small update to check updates again, and to match GoStream Remote 1.5.6.

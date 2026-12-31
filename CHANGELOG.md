@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.8 (2026-12-31)
+
+- On the booth computer, the X puts the window away and the switcher keeps running, so other computers and phones keep control. Windows has an icon by the clock to bring it back or quit; on a Mac it's in the Dock.
+- The Mac app is signed whole, so a Mac doesn't call it damaged.
+
 ## 1.5.7 (2026-12-21)
 
 - The PTZ camera panel no longer shows each camera's IP address under the camera buttons, so it isn't on every screen on the Wi-Fi. The address is still in Edit cameras.

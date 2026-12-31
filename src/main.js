@@ -6,7 +6,7 @@
  *            shares control with other computers on the network.
  *   remote - this computer controls a host over the network.
  */
-const { app, BrowserWindow, ipcMain, session, dialog, powerSaveBlocker, shell, screen, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog, powerSaveBlocker, shell, screen, systemPreferences, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -26,6 +26,7 @@ let hostBrowser = null;
 let hosts = [];
 let sleepBlocker = null;
 let quitting = false;
+let tray = null;
 let activePort = DEFAULT_PORT;
 let hostReady = false; // the booth computer's network server is listening
 
@@ -48,6 +49,7 @@ function loadSettings() {
     lastRemote: null,
     ptzOut: false,
     ptzBounds: null,
+    toldTray: false,
     video: { deviceId: '', label: '', fps: 10, width: 640 },
   };
   try {
@@ -80,6 +82,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // This window runs the switcher and the shared picture, so it has to keep going while it's put away
+      backgroundThrottling: false,
     },
   });
   win.on('page-title-updated', (e) => e.preventDefault());
@@ -95,18 +99,9 @@ function createWindow() {
   });
   win.on('close', (e) => {
     if (quitting || settings.mode !== 'host') return;
-    const choice = dialog.showMessageBoxSync(win, {
-      type: 'question',
-      buttons: ['Minimize', 'Quit', 'Cancel'],
-      defaultId: 0,
-      cancelId: 2,
-      title: 'Keep remote control running?',
-      message: 'This computer is the host for the V-8HD.',
-      detail: 'If you quit, other computers can no longer control the switcher. Minimize keeps it running.',
-    });
-    if (choice === 1) return; // quit
+    // The X puts the window away. The switcher and the other computers keep working.
     e.preventDefault();
-    if (choice === 0) win.minimize();
+    putAway();
   });
   win.on('closed', () => {
     win = null;
@@ -118,6 +113,50 @@ function createWindow() {
     notifyPanels();
   });
   return win;
+}
+
+// ---------- the X on the booth computer ----------
+function putAway() {
+  if (!win) return;
+  if (win.isFullScreen()) {
+    // a Mac can't hide a full-screen window until it has come back out
+    win.once('leave-full-screen', () => win && win.hide());
+    win.setFullScreen(false);
+  } else win.hide();
+  if (tray && !settings.toldTray) {
+    settings.toldTray = true;
+    saveSettings();
+    tray.displayBalloon({ title: 'V-8HD Controller is still running', content: 'Click its icon by the clock to bring it back.', iconType: 'info' });
+  }
+}
+function bringBack() {
+  if (!win) return false;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  return true;
+}
+function quitForReal() {
+  const o = {
+    type: 'question',
+    buttons: ['Keep it running', 'Quit'],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'Quit V-8HD Controller?',
+    message: 'Quit V-8HD Controller?',
+    detail: 'Other computers and phones can’t control the switcher until it’s opened again.',
+  };
+  if (dialog.showMessageBoxSync(o) === 1) app.quit();
+}
+// Windows gets an icon by the clock. A Mac already has the Dock.
+function makeTray() {
+  if (tray || process.platform === 'darwin') return;
+  const img = nativeImage.createFromPath(path.join(__dirname, 'tray-16.png'));
+  img.addRepresentation({ scaleFactor: 2, buffer: nativeImage.createFromPath(path.join(__dirname, 'tray.png')).resize({ width: 32, height: 32, quality: 'best' }).toPNG() });
+  tray = new Tray(img);
+  tray.setToolTip('V-8HD Controller');
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open V-8HD Controller', click: bringBack }, { type: 'separator' }, { label: 'Quit', click: quitForReal }]));
+  tray.on('click', bringBack);
 }
 
 function showSetup(extra) {
@@ -500,10 +539,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    bringBack();
   });
 
   app.whenReady().then(async () => {
@@ -536,13 +572,17 @@ if (!app.requestSingleInstanceLock()) {
       return isLocalFile(url) || origin === 'file://';
     });
 
-    if (settings.mode === 'host') await startHost();
-    else if (settings.mode === 'remote') await startRemote();
+    if (settings.mode === 'host') {
+      makeTray();
+      await startHost();
+    } else if (settings.mode === 'remote') await startRemote();
     else showSetup({ first: '1' });
   });
 
   app.on('before-quit', () => {
     quitting = true;
+    if (tray) tray.destroy();
+    tray = null;
     if (updater) updater.stop();
     if (announcer) announcer.stop();
     if (hostBrowser) hostBrowser.stop();
@@ -553,7 +593,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('activate', () => {
-    if (!win) {
+    if (!bringBack()) {
       if (settings.mode === 'host') {
         createWindow();
         win.loadFile(path.join(UI_DIR, 'index.html'));
