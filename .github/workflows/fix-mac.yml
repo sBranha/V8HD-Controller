@@ -1,0 +1,13 @@
+name: Put up the signed Mac download
+on: { push: { branches: ['fix/mac-signed'] } }
+permissions: { contents: write }
+jobs:
+  put:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - run: |
+          set -e; mkdir old
+          gh release download v1.5.6 -R sBranha/V8HD-Controller -p 'V8HD-Controller-1.5.6.dmg' -D old; echo "b03635be661ed9a3ca21129a2efa7983104bd5810b658481f03e48d5df0c7233  old/V8HD-Controller-1.5.6.dmg" | sha256sum -c
+          git clone -q --depth 1 -b built/mac-signed https://github.com/sBranha/GoStream-Remote g; cat g/V8HD-Controller-1.5.6.dmg.part-* > V8HD-Controller-1.5.6.dmg; echo "27a146186b81760998d461969221747555ec401c99a6b654aa72314b60d640cf  V8HD-Controller-1.5.6.dmg" | sha256sum -c
+          gh release upload v1.5.6 'V8HD-Controller-1.5.6.dmg' -R sBranha/V8HD-Controller --clobber || gh release upload v1.5.6 'old/V8HD-Controller-1.5.6.dmg' -R sBranha/V8HD-Controller --clobber
