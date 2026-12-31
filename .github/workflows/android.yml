@@ -1,0 +1,23 @@
+name: Android, to be signed
+# Builds the phone apps and leaves them on the branch built/android. They get signed with the permanent key, which is never in
+# this project, and go in android/signed. The release only takes ones signed with that key, so phones can update over the top.
+on:
+  push:
+    branches: ['try/android']
+permissions: { contents: write }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: gradle -p android assembleRelease --no-daemon
+      - env: { T: "${{ github.token }}" }
+        run: |
+          V=$(node -p "require('./package.json').version"); mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/V8HD-Controller-Android-$V.apk"
+          cp $(ls -d $ANDROID_HOME/build-tools/*/lib/apksigner.jar | tail -1) out/; cd out; ls -l; git init -q; git checkout -q -b b; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "To sign, from ${GITHUB_SHA}"; git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}" b:refs/heads/built/android
